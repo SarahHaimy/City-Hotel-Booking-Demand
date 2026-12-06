@@ -16,3 +16,6 @@ runs/
 artifacts/user/
 node_modules/
 app/frontend_src/node_modules/
+skills-lock.json
+brag-output
+.agents
