@@ -148,6 +148,20 @@ def extract_feature_weights(
             return None
     return None
 
+def extract_loss_curve(fitted_model: Any) -> pd.DataFrame | None:
+    """Per-epoch training loss (and internal validation score) for iterative estimators such as MLPClassifier."""
+    pipe = _unwrap_pipeline(fitted_model)
+    if not hasattr(pipe, "named_steps"):
+        return None
+    est = list(pipe.named_steps.values())[-1]
+    loss = getattr(est, "loss_curve_", None)
+    if loss is None:
+        return None
+    df = pd.DataFrame({"epoch": np.arange(1, len(loss) + 1), "train_loss": loss})
+    val = getattr(est, "validation_scores_", None)
+    if val is not None and len(val) == len(loss):
+        df["val_score"] = val
+    return df
 
 def _subsample_supervised(
     df: pd.DataFrame,
@@ -381,6 +395,10 @@ def train_supervised_model(
     weights_df = extract_feature_weights(fitted_model, X_val, y_val, scoring=spec.default_scoring)
     if weights_df is not None and not weights_df.empty:
         extra_tables["feature_weights"] = weights_df
+    loss_df = extract_loss_curve(fitted_model)
+    if loss_df is not None:
+        extra_tables["loss_curve"] = loss_df
+    
     if extra_tables_override:
         extra_tables.update(extra_tables_override)
 

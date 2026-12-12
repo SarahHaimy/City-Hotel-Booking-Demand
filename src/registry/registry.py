@@ -1,6 +1,8 @@
 """Central model registry populated by regression, classification, and clustering tracks."""
 from __future__ import annotations
 
+from src.classification import mlp as _mlp  # noqa: F401
+
 from src.registry.specs import ModelSpec, TaskType
 
 REGISTRY: dict[tuple[str, str], ModelSpec] = {}

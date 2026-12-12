@@ -47,7 +47,7 @@ def _synthetic_bookings(n: int = 160, seed: int = 42) -> pd.DataFrame:
 
 def test_registry_has_all_three_tracks():
     assert [s.model_id for s in list_specs("regression")] == ["linear_regression"]
-    assert [s.model_id for s in list_specs("classification")] == ["gaussian_nb"]
+    assert {"gaussian_nb", "mlp_clf"} <= {s.model_id for s in list_specs("classification")}
     assert [s.model_id for s in list_specs("clustering")] == ["kmeans"]
     assert get_spec("regression", "linear_regression").track_origin == "milestone_1"
     assert get_spec("classification", "gaussian_nb").track_origin == "milestone_1"
