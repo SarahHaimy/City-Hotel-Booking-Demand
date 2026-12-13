@@ -13,9 +13,14 @@ from sklearn.decomposition import PCA
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
 
+from src.clustering.agglomerative.pipeline import (
+    VALID_LINKAGES,
+    VALID_METRICS,
+    build_agglomerative_pipeline,
+)
 from src.clustering.k_means.features import FEATURE_SET, FORBIDDEN
 from src.clustering.k_means.preprocessing import build_preprocessor
-from src.config import SEED
+from src.config import SEED, get_config
 from src.registry.registry import register_model
 from src.registry.specs import FeatureSpace, ModelOptionSpec, ModelSpec, ParamSpec
 
@@ -211,6 +216,81 @@ register_model(
                 kind="int",
                 default=10,
                 help="Number of K-Means centroid initializations.",
+            ),
+        ],
+    )
+)
+
+
+register_model(
+    ModelSpec(
+        model_id="agglomerative",
+        task="clustering",
+        display_name="Agglomerative Hierarchical Clustering",
+        family="hierarchical",
+        description=(
+            "Bottom-up hierarchical segmentation (`src/clustering/agglomerative/`) over the shared "
+            "leakage-free H2 feature space (`log1p` + `StandardScaler` + `OneHotEncoder(min_frequency=0.01)` "
+            "+ optional 90% variance PCA) with Ward/Complete/Average/Single linkage and truncated dendrogram output."
+        ),
+        assumptions_and_pros=(
+            "Reveals nested multi-scale guest hierarchy via a dendrogram without requiring random initialization. "
+            "Because pairwise distances scale as O(n^2) in memory, fits on a deterministic subsample "
+            f"(default {int(get_config()['sampling']['agglomerative_rows']):,} bookings) and is transductive "
+            "(no out-of-sample predict())."
+        ),
+        required_inputs=list(CLUSTER_RAW_INPUTS),
+        forbidden_inputs=sorted(FORBIDDEN),
+        params=[
+            ParamSpec("n_clusters", "Number of Clusters (k)", "int", 3, low=2, high=10, step=1),
+            ParamSpec(
+                "linkage",
+                "Linkage Criterion",
+                "choice",
+                "ward",
+                choices=VALID_LINKAGES,
+                help="Merge criterion; 'ward' requires metric='euclidean'.",
+            ),
+            ParamSpec(
+                "metric",
+                "Distance Metric",
+                "choice",
+                "euclidean",
+                choices=VALID_METRICS,
+                help="Pairwise distance metric (must be 'euclidean' when linkage='ward').",
+            ),
+        ],
+        baseline_params={"n_clusters": 3, "linkage": "ward", "metric": "euclidean"},
+        tuned_params={"n_clusters": 4, "linkage": "average", "metric": "cosine"},
+        search_space={
+            "n_clusters": [2, 3, 4, 5, 6, 7, 8],
+            "linkage": ["ward", "complete", "average"],
+            "metric": ["euclidean", "manhattan", "cosine"],
+        },
+        default_scoring="silhouette",
+        build_pipeline=build_agglomerative_pipeline,
+        supports_predict_new=False,
+        supports_pca=True,
+        cost_hint="medium",
+        recommended_max_rows=int(get_config()["sampling"]["agglomerative_rows"]),
+        track_origin="milestone_2_suite",
+        supported_actions=("cluster",),
+        cli_options=[
+            ModelOptionSpec(
+                flag="--linkage",
+                dest="linkage",
+                kind="str",
+                default="ward",
+                choices=VALID_LINKAGES,
+                help="Hierarchical linkage criterion ('ward', 'complete', 'average', 'single').",
+            ),
+            ModelOptionSpec(
+                flag="--metric",
+                dest="metric",
+                kind="str",
+                default="euclidean",
+                choices=VALID_METRICS,
+                help="Pairwise distance metric ('euclidean', 'manhattan', 'cosine'; ward requires euclidean).",
             ),
         ],
     )

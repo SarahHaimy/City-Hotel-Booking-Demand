@@ -1,0 +1,26 @@
+[
+  {
+    "cluster": 0,
+    "title": "Mid-Lead \u00b7 Premium-ADR \u00b7 Family / Leisure Party",
+    "size": 3507,
+    "size_pct": 58.4,
+    "posthoc_cancel_rate": 0.269,
+    "summary": "58.4% of bookings \u2014 avg lead time 76 days, 3.1 nights, 2.36 guests, \u20ac122/night ADR, 1.08 special requests (primary channel: Online TA)."
+  },
+  {
+    "cluster": 1,
+    "title": "Mid-Lead \u00b7 Standard-Rate \u00b7 Short-Stay Business / Repeat",
+    "size": 1067,
+    "size_pct": 17.8,
+    "posthoc_cancel_rate": 0.245,
+    "summary": "17.8% of bookings \u2014 avg lead time 52 days, 2.5 nights, 1.02 guests, \u20ac96/night ADR, 0.43 special requests (primary channel: Online TA)."
+  },
+  {
+    "cluster": 2,
+    "title": "Long-Lead \u00b7 Standard-Rate \u00b7 Extended-Stay Tourists",
+    "size": 1426,
+    "size_pct": 23.8,
+    "posthoc_cancel_rate": 0.458,
+    "summary": "23.8% of bookings \u2014 avg lead time 109 days, 4.0 nights, 2.02 guests, \u20ac100/night ADR, 0.00 special requests (primary channel: Online TA)."
+  }
+]

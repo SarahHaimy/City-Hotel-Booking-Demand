@@ -48,10 +48,11 @@ def _synthetic_bookings(n: int = 160, seed: int = 42) -> pd.DataFrame:
 def test_registry_has_all_three_tracks():
     assert [s.model_id for s in list_specs("regression")] == ["linear_regression"]
     assert [s.model_id for s in list_specs("classification")] == ["gaussian_nb"]
-    assert [s.model_id for s in list_specs("clustering")] == ["kmeans"]
+    assert [s.model_id for s in list_specs("clustering")] == ["kmeans", "agglomerative"]
     assert get_spec("regression", "linear_regression").track_origin == "milestone_1"
     assert get_spec("classification", "gaussian_nb").track_origin == "milestone_1"
     assert get_spec("clustering", "kmeans").track_origin == "milestone_1"
+    assert get_spec("clustering", "agglomerative").track_origin == "milestone_2_suite"
 
 
 def test_column_normalization_and_validation():
