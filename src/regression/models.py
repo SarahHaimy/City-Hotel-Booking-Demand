@@ -28,6 +28,12 @@ from src.regression.linear_regression.linear_regression import (
     _identity,
 )
 from src.regression.linear_regression.preprocessing import build_preprocessor
+from src.regression.random_forest.model import (
+    BASELINE_PARAMS as RF_BASELINE_PARAMS,
+    TUNED_PARAMS as RF_TUNED_PARAMS,
+    REQUIRED_INPUTS as RF_REQUIRED_INPUTS,
+    build_pipeline as build_random_forest_pipeline,
+)
 from src.registry.registry import register_model
 from src.registry.specs import FeatureSpace, ModelOptionSpec, ModelSpec, ParamSpec
 
@@ -199,3 +205,35 @@ register_model(
         ],
     )
 )
+
+
+register_model(
+    ModelSpec(
+        model_id="random_forest_reg",
+        task="regression",
+        display_name="Random Forest Regressor",
+        family="ensemble",
+        description="Predicts ADR by averaging decision trees fitted on booking features.",
+        assumptions_and_pros="Captures nonlinear pricing patterns. DepositType is withheld because it incorporates payments and stay cost.",
+        required_inputs=RF_REQUIRED_INPUTS,
+        forbidden_inputs=[*FORBIDDEN_COLUMNS, "DepositType"],
+        params=[
+            ParamSpec("n_estimators", "Trees", "int", 100, low=50, high=500, step=50),
+            ParamSpec("max_features", "Fraction of features per split", "float", 1.0, low=0.1, high=1.0, step=0.1),
+            ParamSpec("min_samples_leaf", "Minimum bookings per leaf", "int", 1, low=1, high=20, step=1),
+            ParamSpec("max_depth", "Maximum tree depth (0 = unlimited)", "int", 0, low=0, high=40, step=1),
+        ],
+        baseline_params=RF_BASELINE_PARAMS,
+        tuned_params=RF_TUNED_PARAMS,
+        search_space={
+            "n_estimators": [100, 200],
+            "max_features": [0.5, 0.7, 0.9, 1.0],
+            "min_samples_leaf": [1, 2, 4],
+            "max_depth": [0, 12, 16],
+        },
+        default_scoring="neg_root_mean_squared_error",
+        build_pipeline=build_random_forest_pipeline,
+        cost_hint="slow",
+    )
+)
+

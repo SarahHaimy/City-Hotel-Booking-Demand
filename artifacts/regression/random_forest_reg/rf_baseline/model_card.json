@@ -1,0 +1,100 @@
+{
+  "bundle_id": "regression/random_forest_reg/rf_baseline",
+  "model_id": "random_forest_reg",
+  "task": "regression",
+  "variant": "rf_baseline",
+  "display_name": "Random Forest Regressor",
+  "family": "ensemble",
+  "source": "project",
+  "run_name": "rf_baseline",
+  "track_origin": "milestone_2_suite",
+  "is_deployed": false,
+  "selection_criterion": "Lowest val RMSE",
+  "params": {
+    "n_estimators": 100,
+    "max_features": 1.0,
+    "min_samples_leaf": 1,
+    "max_depth": 0
+  },
+  "feature_space": "original",
+  "pca_info": {
+    "requested_components": null
+  },
+  "inputs": [
+    "ArrivalDateYear",
+    "ArrivalDateMonth",
+    "ArrivalDateDayOfMonth",
+    "LeadTime",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "Meal",
+    "MarketSegment",
+    "DistributionChannel",
+    "ReservedRoomType",
+    "CustomerType",
+    "Agent",
+    "IsRepeatedGuest",
+    "PreviousCancellations"
+  ],
+  "forbidden_checked": [
+    "ADR",
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate",
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "TotalOfSpecialRequests",
+    "HasBabies",
+    "RequiredCarParkingSpaces",
+    "DepositType"
+  ],
+  "preprocessing_steps": [
+    "features",
+    "preprocess",
+    "forest"
+  ],
+  "target": "ADR",
+  "threshold": null,
+  "supports_proba": false,
+  "supports_predict_new": true,
+  "metrics": {
+    "val": {
+      "MAE": 8.150534894589226,
+      "MSE": 215.7685273227706,
+      "RMSE": 14.68906148543094,
+      "MedAE": 4.2890547619047155,
+      "R2": 0.860832541063065,
+      "n_rows": 7848
+    },
+    "cv": {
+      "RMSE_mean": 16.45870790200295,
+      "RMSE_std": 0.19349432625537766,
+      "folds": 2
+    }
+  },
+  "tuning_summary": null,
+  "train_time_s": 42.4431,
+  "n_train_rows": 36622,
+  "n_features_out": 96,
+  "sampling_info": null,
+  "data_version": {
+    "dataset_name": "H2 City Hotel (official splits)",
+    "split_dir": "data\\preprocessed",
+    "sha256_train": "57717da4dff1dedf",
+    "cleaning_flags": {
+      "drop_zero_adr": true,
+      "drop_company": true,
+      "keep_zero_nights": false
+    }
+  },
+  "notes": "",
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.13.17",
+  "git_commit": "b2d055a",
+  "created_at": "2026-12-13T16:35:08.233168+00:00",
+  "schema_version": 1
+}
