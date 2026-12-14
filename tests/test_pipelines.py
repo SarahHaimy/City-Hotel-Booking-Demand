@@ -215,8 +215,8 @@ def test_decision_tree_train_tune_and_infer(tmp_path: Path):
     assert store.verify_bundle(dt_base).status == "ok"
     assert store.verify_bundle(dt_tuned).status == "ok"
     assert store.verify_bundle(dt_cal).status == "ok"
-    assert "feature_weights" in dt_base.extra_tables
-    assert not dt_base.extra_tables["feature_weights"].empty
+    fw = dt_base.read_csv("feature_weights.csv")
+    assert fw is not None and not fw.empty
 
     ev = evaluate_bundle_on_data(dt_tuned, va)
     assert "F1" in ev["metrics"] and "ROC_AUC" in ev["metrics"]

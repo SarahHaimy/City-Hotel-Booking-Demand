@@ -283,14 +283,14 @@ register_model(
             "threshold": 0.50,
         },
         tuned_params={
-            "criterion": "gini",
+            "criterion": "entropy",
             "max_depth": 10,
             "min_samples_split": 25,
-            "min_samples_leaf": 15,
+            "min_samples_leaf": 30,
             "ccp_alpha": 0.0005,
-            "class_weight": "none",
+            "class_weight": "balanced",
             "calibrate": False,
-            "threshold": 0.45,
+            "threshold": 0.50,
         },
         search_space={
             "classifier__criterion": ["gini", "entropy"],
