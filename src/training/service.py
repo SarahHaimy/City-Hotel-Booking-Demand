@@ -808,7 +808,7 @@ def build_official_artifacts(
         return False
 
     generate_sample_csvs()
-    total_steps = 7
+    total_steps = 9
     step = 0
 
     def bump(msg: str) -> None:
@@ -875,6 +875,28 @@ def build_official_artifacts(
             store=store,
         )
         built.append(c_cal.card.bundle_id)
+
+    bump("Decision Tree: baseline (unconstrained Gini CART, thr=0.50)")
+    if not _exists("classification/decision_tree/baseline"):
+        c_dt0 = train_supervised_model(
+            "classification", "decision_tree", mode="baseline", evaluate_test=True, store=store
+        )
+        built.append(c_dt0.card.bundle_id)
+
+    bump("Decision Tree: tuned (CV pruning search + validation threshold tuning)")
+    if not _exists("classification/decision_tree/tuned"):
+        c_dt1 = train_supervised_model(
+            "classification",
+            "decision_tree",
+            mode="tune",
+            search_method="random",
+            n_iter=16,
+            tune_threshold=True,
+            variant_override="tuned",
+            evaluate_test=True,
+            store=store,
+        )
+        built.append(c_dt1.card.bundle_id)
 
     # 3. Clustering (src/clustering/k_means/learn.py): baseline_nopca + baseline_pca90 (k=3)
     bump("K-Means Clustering: baseline_nopca (k=3, --pca none)")
