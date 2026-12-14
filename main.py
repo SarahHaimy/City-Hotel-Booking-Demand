@@ -173,7 +173,7 @@ def cmd_train(args: argparse.Namespace) -> int:
         custom_params=custom_params,
         feature_space=args.feature_space,
         pca_components=args.pca,
-        evaluate_test=True,
+        evaluate_test=False,
         splits=splits_arg,
         dataset_name=ds_name,
         source=source,
