@@ -60,7 +60,8 @@ MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("classification", "rf"): "random_forest_clf",
     ("classification", "xgboost"): "hist_gb_clf",
     ("classification", "gradient_boosting"): "hist_gb_clf",
-    ("classification", "decision_tree"): "decision_tree_clf",
+    ("classification", "decision_tree_clf"): "decision_tree",
+    ("classification", "dt"): "decision_tree",
     ("classification", "knn"): "knn_clf",
     ("classification", "svm"): "rbf_svm",
     ("classification", "mlp"): "mlp_clf",
@@ -115,6 +116,11 @@ def cmd_train(args: argparse.Namespace) -> int:
         "calibrate": getattr(args, "calibrate", False),
         "var_smoothing": getattr(args, "var_smoothing", None),
         "threshold": getattr(args, "threshold", None),
+        "criterion": getattr(args, "criterion", None),
+        "max_depth": getattr(args, "max_depth", None),
+        "min_samples_leaf": getattr(args, "min_samples_leaf", None),
+        "ccp_alpha": getattr(args, "ccp_alpha", None),
+        "class_weight": getattr(args, "class_weight", None),
     }
     try:
         model_opts = validate_model_options(spec, provided_opts)
@@ -161,6 +167,27 @@ def cmd_train(args: argparse.Namespace) -> int:
             base_p["calibrate"] = True
         if provided_opts["var_smoothing"] is not None:
             base_p["var_smoothing"] = float(provided_opts["var_smoothing"])
+        if provided_opts["threshold"] is not None:
+            base_p["threshold"] = float(provided_opts["threshold"])
+        eff_mode = "custom"
+        custom_params = base_p
+    elif mid == "decision_tree" and any(
+        provided_opts[k] not in (None, False)
+        for k in ("criterion", "max_depth", "min_samples_leaf", "ccp_alpha", "class_weight", "calibrate", "threshold")
+    ):
+        base_p = dict(spec.tuned_params if args.mode == "tuned_preset" else spec.baseline_params)
+        if provided_opts["criterion"] is not None:
+            base_p["criterion"] = str(provided_opts["criterion"])
+        if provided_opts["max_depth"] is not None:
+            base_p["max_depth"] = int(provided_opts["max_depth"])
+        if provided_opts["min_samples_leaf"] is not None:
+            base_p["min_samples_leaf"] = int(provided_opts["min_samples_leaf"])
+        if provided_opts["ccp_alpha"] is not None:
+            base_p["ccp_alpha"] = float(provided_opts["ccp_alpha"])
+        if provided_opts["class_weight"] is not None:
+            base_p["class_weight"] = str(provided_opts["class_weight"])
+        if provided_opts["calibrate"]:
+            base_p["calibrate"] = True
         if provided_opts["threshold"] is not None:
             base_p["threshold"] = float(provided_opts["threshold"])
         eff_mode = "custom"
@@ -385,9 +412,14 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--variants", action="store_true", default=False, help="[linear_regression] Run 5-stage ablation variant tests and fit winning config")
     tr.add_argument("--with-optional", action="store_true", default=False, help="[linear_regression] Include Test 6 (night features) with --variants")
     tr.add_argument("--tol", type=float, default=None, help="[linear_regression] Relative RMSE tolerance for --variants (default 0.005)")
-    tr.add_argument("--calibrate", action="store_true", default=False, help="[gaussian_nb] Wrap GaussianNB in 5-fold Sigmoid calibration")
+    tr.add_argument("--calibrate", action="store_true", default=False, help="[gaussian_nb, decision_tree] Wrap classifier in 5-fold Sigmoid calibration")
     tr.add_argument("--var-smoothing", type=float, default=None, help="[gaussian_nb] Override var_smoothing")
-    tr.add_argument("--threshold", type=float, default=None, help="[gaussian_nb] Override decision threshold")
+    tr.add_argument("--threshold", type=float, default=None, help="[gaussian_nb, decision_tree] Override decision threshold")
+    tr.add_argument("--criterion", choices=["gini", "entropy", "log_loss"], default=None, help="[decision_tree] Impurity split criterion")
+    tr.add_argument("--max-depth", type=int, default=None, help="[decision_tree] Maximum tree depth (0 = unlimited)")
+    tr.add_argument("--min-samples-leaf", type=int, default=None, help="[decision_tree] Minimum samples per leaf")
+    tr.add_argument("--ccp-alpha", type=float, default=None, help="[decision_tree] Cost-complexity pruning alpha")
+    tr.add_argument("--class-weight", choices=["none", "balanced"], default=None, help="[decision_tree] Class weighting mode")
     tr.set_defaults(func=cmd_train)
 
     tu = sub.add_parser("tune", help="Run CV hyperparameter optimization for a supervised model")

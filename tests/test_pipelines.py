@@ -47,10 +47,11 @@ def _synthetic_bookings(n: int = 160, seed: int = 42) -> pd.DataFrame:
 
 def test_registry_has_all_three_tracks():
     assert [s.model_id for s in list_specs("regression")] == ["linear_regression"]
-    assert [s.model_id for s in list_specs("classification")] == ["gaussian_nb"]
+    assert [s.model_id for s in list_specs("classification")] == ["gaussian_nb", "decision_tree"]
     assert [s.model_id for s in list_specs("clustering")] == ["kmeans"]
     assert get_spec("regression", "linear_regression").track_origin == "milestone_1"
     assert get_spec("classification", "gaussian_nb").track_origin == "milestone_1"
+    assert get_spec("classification", "decision_tree").track_origin == "milestone_2_suite"
     assert get_spec("clustering", "kmeans").track_origin == "milestone_1"
 
 
@@ -172,3 +173,54 @@ def test_cli_list_models(capsys: pytest.CaptureFixture[str]):
     out = capsys.readouterr().out
     assert rc == 0
     assert "linear_regression" in out
+
+
+def test_decision_tree_train_tune_and_infer(tmp_path: Path):
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    df = _synthetic_bookings(180)
+    tr, va, te, _ = prepare_user_splits(df, task="classification", apply_cleaning=False)
+
+    dt_base = train_supervised_model(
+        task="classification",
+        model_id="decision_tree",
+        mode="baseline",
+        splits=(tr, va, te),
+        source="project",
+        evaluate_test=True,
+        store=store,
+    )
+    dt_tuned = train_supervised_model(
+        task="classification",
+        model_id="decision_tree",
+        mode="tune",
+        cv_folds=3,
+        n_iter=4,
+        tune_threshold=True,
+        splits=(tr, va, te),
+        source="project",
+        evaluate_test=True,
+        store=store,
+    )
+    dt_cal = train_supervised_model(
+        task="classification",
+        model_id="decision_tree",
+        mode="custom",
+        custom_params={"max_depth": 6, "min_samples_leaf": 5, "calibrate": True},
+        variant_override="calibrated",
+        splits=(tr, va, te),
+        source="project",
+        store=store,
+    )
+
+    assert store.verify_bundle(dt_base).status == "ok"
+    assert store.verify_bundle(dt_tuned).status == "ok"
+    assert store.verify_bundle(dt_cal).status == "ok"
+    fw = dt_base.read_csv("feature_weights.csv")
+    assert fw is not None and not fw.empty
+
+    ev = evaluate_bundle_on_data(dt_tuned, va)
+    assert "F1" in ev["metrics"] and "ROC_AUC" in ev["metrics"]
+    assert ev["predictions"]["y_proba"].between(0.0, 1.0).all()
+
+    batch = predict_batch_dataframe(va.head(10), clf_bundle_id=dt_tuned.card.bundle_id, store=store)
+    assert {"p_IsCanceled", "pred_IsCanceled"}.issubset(batch.columns)
