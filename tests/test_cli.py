@@ -211,3 +211,46 @@ def test_interactive_evaluate_requires_run_name():
         "evaluate", "--task", "regression", "--model", "linear_regression",
         "--run-name", "run_42", "--split", "test",
     ]]
+
+
+def test_cli_elastic_net_options_aliases_and_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    monkeypatch.setattr(cli_mod, "get_store", lambda: store)
+    csv_path = _synthetic_csv(tmp_path, n=180)
+
+    lr_spec = get_spec("regression", "linear_regression")
+    en_spec = get_spec("regression", "elastic_net")
+
+    # Cross-model option conflicts
+    with pytest.raises(ValueError, match="not supported for model 'linear_regression'"):
+        validate_model_options(lr_spec, {"alpha": 0.01})
+    with pytest.raises(ValueError, match="not supported for model 'elastic_net'"):
+        validate_model_options(en_spec, {"variants": True})
+
+    # Invalid ElasticNet hyperparameter value returns CLI exit code 2
+    rc_invalid = cli_mod.main([
+        "train", "--task", "regression", "--model", "elastic_net",
+        "--l1-ratio", "1.5", "--data", str(csv_path),
+    ])
+    assert rc_invalid == 2
+
+    # Valid alias ('enet') + model-specific options
+    rc_train = cli_mod.main([
+        "train", "--task", "regression", "--model", "enet",
+        "--alpha", "0.005", "--l1-ratio", "0.7", "--agent-min-freq", "5",
+        "--run-name", "enet_custom", "--data", str(csv_path),
+    ])
+    assert rc_train == 0
+    bundles = store.list_bundles(task="regression", model_id="elastic_net")
+    assert len(bundles) == 1
+    assert bundles[0].card.variant == "enet_custom"
+    assert bundles[0].card.params["alpha"] == pytest.approx(0.005)
+    assert bundles[0].card.params["l1_ratio"] == pytest.approx(0.7)
+    assert bundles[0].card.params["agent_min_frequency"] == 5
+
+    # Evaluate via another alias ('elasticnet')
+    rc_eval = cli_mod.main([
+        "evaluate", "--task", "regression", "--model", "elasticnet",
+        "--run-name", "enet_custom", "--data", str(csv_path),
+    ])
+    assert rc_eval == 0

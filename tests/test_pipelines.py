@@ -16,6 +16,7 @@ from src.inference.predict import (
     predict_single_booking,
     what_if_sweep,
 )
+from src.regression.elasticNet.elastic_net import ElasticNetConfig, sparsity_summary
 from src.registry.artifacts import ArtifactStore
 from src.registry.registry import get_spec, list_specs
 from src.training.jobs import JobRunner
@@ -46,10 +47,11 @@ def _synthetic_bookings(n: int = 160, seed: int = 42) -> pd.DataFrame:
 
 
 def test_registry_has_all_three_tracks():
-    assert [s.model_id for s in list_specs("regression")] == ["linear_regression"]
+    assert [s.model_id for s in list_specs("regression")] == ["linear_regression", "elastic_net"]
     assert [s.model_id for s in list_specs("classification")] == ["gaussian_nb"]
     assert [s.model_id for s in list_specs("clustering")] == ["kmeans"]
     assert get_spec("regression", "linear_regression").track_origin == "milestone_1"
+    assert get_spec("regression", "elastic_net").track_origin == "milestone_2_suite"
     assert get_spec("classification", "gaussian_nb").track_origin == "milestone_1"
     assert get_spec("clustering", "kmeans").track_origin == "milestone_1"
 
@@ -172,3 +174,81 @@ def test_cli_list_models(capsys: pytest.CaptureFixture[str]):
     out = capsys.readouterr().out
     assert rc == 0
     assert "linear_regression" in out
+    assert "elastic_net" in out
+
+
+def test_elastic_net_pipeline_train_tune_pca_and_sparsity(tmp_path: Path):
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    df = _synthetic_bookings(180)
+    tr, va, te, _ = prepare_user_splits(df, task="regression", apply_cleaning=False)
+
+    # Config validation checks
+    with pytest.raises(ValueError):
+        ElasticNetConfig(alpha=0.0)
+    with pytest.raises(ValueError):
+        ElasticNetConfig(l1_ratio=0.0)
+    with pytest.raises(ValueError):
+        ElasticNetConfig(l1_ratio=1.5)
+    with pytest.raises(ValueError):
+        ElasticNetConfig(agent_min_frequency=0)
+
+    # Baseline fit + artifact verification + feature weights
+    b_base = train_supervised_model(
+        task="regression",
+        model_id="elastic_net",
+        mode="baseline",
+        splits=(tr, va, te),
+        source="project",
+        evaluate_test=True,
+        store=store,
+    )
+    assert store.verify_bundle(b_base).status == "ok"
+    assert b_base.read_csv("feature_weights.csv") is not None
+    pred_test = pd.read_csv(b_base.bundle_dir / "predictions_test.csv")
+    assert (pred_test["y_pred"] >= 0).all()
+
+    # CV tune (Option A space: alpha, l1_ratio, agent_min_frequency)
+    b_tuned = train_supervised_model(
+        task="regression",
+        model_id="elastic_net",
+        mode="tune",
+        search_method="random",
+        cv_folds=3,
+        n_iter=3,
+        splits=(tr, va, te),
+        source="project",
+        evaluate_test=True,
+        store=store,
+    )
+    assert store.verify_bundle(b_tuned).status == "ok"
+    assert b_tuned.card.tuning_summary is not None
+    assert "alpha" in b_tuned.card.params and "l1_ratio" in b_tuned.card.params
+
+    # PCA feature space support
+    b_pca = train_supervised_model(
+        task="regression",
+        model_id="elastic_net",
+        mode="baseline",
+        feature_space="pca",
+        pca_components=0.90,
+        splits=(tr, va, te),
+        source="project",
+        evaluate_test=False,
+        store=store,
+    )
+    assert store.verify_bundle(b_pca).status == "ok"
+    assert b_pca.card.feature_space == "pca"
+
+    # High-alpha L1 produces coefficient sparsity
+    b_sparse = train_supervised_model(
+        task="regression",
+        model_id="elastic_net",
+        mode="custom",
+        custom_params={"alpha": 0.1, "l1_ratio": 1.0, "agent_min_frequency": 5},
+        splits=(tr, va, te),
+        source="project",
+        variant_override="sparse_check",
+        store=store,
+    )
+    sp = sparsity_summary(b_sparse.load_pipeline())
+    assert sp["n_features"] > 0 and sp["n_zero"] > 0

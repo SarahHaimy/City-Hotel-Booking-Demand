@@ -795,7 +795,6 @@ def build_official_artifacts(
     store: ArtifactStore | None = None,
 ) -> list[str]:
     """Generate only the exact model configurations implemented in the repository."""
-    _ = (core_only, run_grid_search)
     cb = progress_cb or _noop_progress
     store = store or get_store()
     built: list[str] = []
@@ -808,7 +807,7 @@ def build_official_artifacts(
         return False
 
     generate_sample_csvs()
-    total_steps = 7
+    total_steps = 7 if core_only else 9
     step = 0
 
     def bump(msg: str) -> None:
@@ -837,6 +836,44 @@ def build_official_artifacts(
             store=store,
         )
         built.append(b_reg1.card.bundle_id)
+
+    # 1b. Regression (src/regression/elasticNet/): baseline + CV-tuned ElasticNet
+    if not core_only:
+        bump("ElasticNet Regression: baseline (alpha=0.001, l1_ratio=0.5, best OLS features)")
+        if not _exists("regression/elastic_net/baseline"):
+            b_en0 = train_supervised_model(
+                "regression",
+                "elastic_net",
+                mode="baseline",
+                variant_override="baseline",
+                evaluate_test=True,
+                store=store,
+            )
+            built.append(b_en0.card.bundle_id)
+
+        bump("ElasticNet Regression: tuned (5-fold CV over alpha, l1_ratio, agent_min_frequency)")
+        if not _exists("regression/elastic_net/tuned"):
+            if run_grid_search:
+                b_en1 = train_supervised_model(
+                    "regression",
+                    "elastic_net",
+                    mode="tune",
+                    search_method="grid",
+                    cv_folds=5,
+                    variant_override="tuned",
+                    evaluate_test=True,
+                    store=store,
+                )
+            else:
+                b_en1 = train_supervised_model(
+                    "regression",
+                    "elastic_net",
+                    mode="tuned_preset",
+                    variant_override="tuned",
+                    evaluate_test=True,
+                    store=store,
+                )
+            built.append(b_en1.card.bundle_id)
 
     # 2. Classification (src/classification/): baseline + tuned (var_smoothing=1e-5, thr=0.60) + calibrated
     bump("Gaussian Naive Bayes: baseline (var_smoothing=1e-9, thr=0.50)")

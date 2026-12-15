@@ -16,6 +16,12 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
 
 from src.config import SEED
+from src.regression.elasticNet.elastic_net import (
+    ELASTIC_NET_BASELINE_PARAMS,
+    ELASTIC_NET_SEARCH_SPACE,
+    ELASTIC_NET_TUNED_PARAMS,
+    build_elastic_net_pipeline,
+)
 from src.regression.linear_regression.features import (
     FORBIDDEN_COLUMNS,
     RAW_INPUT_COLUMNS,
@@ -195,6 +201,70 @@ register_model(
                 default=0.005,
                 help="Relative validation RMSE improvement tolerance for --variants winner selection.",
                 requires="variants",
+            ),
+        ],
+    )
+)
+
+register_model(
+    ModelSpec(
+        model_id="elastic_net",
+        task="regression",
+        display_name="ElasticNet Regression (L1 + L2)",
+        family="linear",
+        description=(
+            "Regularized linear ADR regressor (`src/regression/elasticNet/`) combining L1 (Lasso) "
+            "and L2 (Ridge) penalties on top of the shared stateless feature engineering, StandardScaler, "
+            "and frequency-grouped OneHotEncoder inside TransformedTargetRegressor."
+        ),
+        assumptions_and_pros=(
+            "Defaults to OLS's best feature strategy (log1p ADR, month one-hot, log+share nights, "
+            "repeated guest flag); L1+L2 regularization stabilizes collinear one-hot blocks, enables "
+            "sparsity/feature selection, and safely explores finer Agent frequency thresholds (< 10)."
+        ),
+        required_inputs=list(RAW_INPUT_COLUMNS),
+        forbidden_inputs=list(FORBIDDEN_COLUMNS),
+        params=[
+            ParamSpec("alpha", "Regularization Strength (alpha)", "log_float", 0.001, low=1e-6, high=10.0, help="Overall L1+L2 penalty multiplier (on log1p(ADR) scale, meaningful values are ~1e-5 to 1e-1)."),
+            ParamSpec("l1_ratio", "L1 Ratio (Lasso vs Ridge)", "float", 0.5, low=0.01, high=1.0, step=0.05, help="Mix between Ridge (near 0) and Lasso (1.0)."),
+            ParamSpec("max_iter", "Max Iterations", "int", 20000, low=500, high=50000, step=500, help="Coordinate descent iteration limit."),
+            ParamSpec("log_target", "Log1p Target Transform", "bool", True, help="Predict log(1+ADR) and invert via expm1 clipped at 0."),
+            ParamSpec("agent_min_frequency", "Agent Min Frequency", "int", 10, low=1, high=250, step=1, help="Minimum bookings for an Agent to keep its own indicator column."),
+            ParamSpec("other_min_frequency", "Categorical Min Frequency", "int", 20, low=5, high=100, step=5),
+            ParamSpec("seasonality", "Seasonality Encoding", "choice", "month", choices=("month", "harmonics"), help="One-hot month vs Fourier day-of-year harmonics."),
+            ParamSpec("nights", "Stay Duration Representation", "choice", "log_share", choices=("log_share", "raw")),
+            ParamSpec("use_repeated_guest", "Include Repeated Guest Flag", "bool", True),
+            ParamSpec("use_prior_cancel", "Include Prior Cancel Flag", "bool", False),
+        ],
+        baseline_params=dict(ELASTIC_NET_BASELINE_PARAMS),
+        tuned_params=dict(ELASTIC_NET_TUNED_PARAMS),
+        search_space={k: list(v) for k, v in ELASTIC_NET_SEARCH_SPACE.items()},
+        default_scoring="neg_root_mean_squared_error",
+        build_pipeline=build_elastic_net_pipeline,
+        cost_hint="fast",
+        track_origin="milestone_2_suite",
+        supported_actions=("train", "tune", "evaluate"),
+        cli_options=[
+            ModelOptionSpec(
+                flag="--alpha",
+                dest="alpha",
+                kind="float",
+                default=None,
+                help="Override ElasticNet regularization strength alpha (> 0).",
+            ),
+            ModelOptionSpec(
+                flag="--l1-ratio",
+                dest="l1_ratio",
+                kind="float",
+                default=None,
+                help="Override ElasticNet L1/L2 mixing ratio in (0, 1].",
+            ),
+            ModelOptionSpec(
+                flag="--agent-min-freq",
+                dest="agent_min_freq",
+                kind="int",
+                default=None,
+                help="Override Agent one-hot min_frequency (>= 1; default 10).",
             ),
         ],
     )
