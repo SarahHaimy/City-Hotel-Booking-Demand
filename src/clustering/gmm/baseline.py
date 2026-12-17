@@ -55,12 +55,25 @@ print("Converged:", gmm.converged_)
 print("Number of iterations:", gmm.n_iter_)
 print("Cluster labels:", labels[:10])
 
-# 8. Evaluate baseline GMM
+# Prepare common evaluation space
+eval_fs = {
+    "num": [col for col in fs["num"] if col != "ADR"],
+    "bin": fs["bin"],
+    "cat": fs["cat"]
+}
+
+eval_preprocessor = build_preprocessor(eval_fs)
+X_eval = eval_preprocessor.fit_transform(X.drop(columns=["ADR"]))
+
+
+# Evaluate baseline GMM
 silhouette = silhouette_score(
-    X_pca, labels, sample_size=5000, random_state=SEED
+    X_eval, labels,
+    sample_size=5000,
+    random_state=SEED
 )
 
-db_index = davies_bouldin_score(X_pca, labels)
+db_index = davies_bouldin_score(X_eval, labels)
 
 print("Silhouette Score:", silhouette)
 print("Davies-Bouldin Index:", db_index)
