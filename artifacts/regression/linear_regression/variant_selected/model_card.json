@@ -8,7 +8,7 @@
   "source": "project",
   "run_name": "Linear Regression (OLS) (variant_selected)",
   "track_origin": "milestone_1",
-  "is_deployed": true,
+  "is_deployed": false,
   "selection_criterion": "Lowest val RMSE",
   "params": {
     "log_target": true,

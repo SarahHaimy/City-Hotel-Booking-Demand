@@ -225,7 +225,7 @@ def train_supervised_model(
     mode: Literal["baseline", "tuned_preset", "custom", "tune"] = "baseline",
     custom_params: dict[str, Any] | None = None,
     search_space: dict[str, list[Any]] | None = None,
-    search_method: Literal["grid", "random"] = "random",
+    search_method: Literal["grid", "random", "optuna"] = "random",
     cv_folds: int = 5,
     n_iter: int = 12,
     feature_space: FeatureSpace = "original",
@@ -242,6 +242,8 @@ def train_supervised_model(
     progress_cb: ProgressCallback | None = None,
     store: ArtifactStore | None = None,
     extra_tables_override: dict[str, pd.DataFrame] | None = None,
+    tuning_results_override: pd.DataFrame | None = None,
+    tuning_summary_override: dict[str, Any] | None = None,
 ) -> ArtifactBundle:
     """Train or tune any registered supervised model and persist its complete ArtifactBundle."""
     cb = progress_cb or _noop_progress
@@ -317,6 +319,10 @@ def train_supervised_model(
             pca_components if feature_space == "pca" else None,
         )
         fitted_model.fit(X_train, y_train)
+        if tuning_results_override is not None:
+            tuning_df = tuning_results_override
+        if tuning_summary_override is not None:
+            tuning_summary = tuning_summary_override
     train_secs = time.perf_counter() - t0
 
     # Cross-validation fold scores on training split for stability boxplots
@@ -482,6 +488,8 @@ def train_clustering_model(
     progress_cb: ProgressCallback | None = None,
     store: ArtifactStore | None = None,
     extra_tables_override: dict[str, pd.DataFrame] | None = None,
+    tuning_results_override: pd.DataFrame | None = None,
+    tuning_summary_override: dict[str, Any] | None = None,
 ) -> ArtifactBundle:
     """Fit or optimize an unsupervised clustering algorithm and save profiles, 2D PCA, and dendrograms."""
     cb = progress_cb or _noop_progress
@@ -808,7 +816,7 @@ def build_official_artifacts(
         return False
 
     generate_sample_csvs()
-    total_steps = 7
+    total_steps = 9
     step = 0
 
     def bump(msg: str) -> None:
@@ -837,6 +845,52 @@ def build_official_artifacts(
             store=store,
         )
         built.append(b_reg1.card.bundle_id)
+
+    # 1b. Regression (src/regression/xgboost_reg/): baseline (untuned defaults) + Optuna TPE tuned
+    bump("XGBoost Regressor: baseline (untuned standard defaults)")
+    if not _exists("regression/xgboost_reg/baseline"):
+        b_xgb0 = train_supervised_model(
+            "regression", "xgboost_reg", mode="baseline", evaluate_test=True, store=store
+        )
+        built.append(b_xgb0.card.bundle_id)
+
+    bump("XGBoost Regressor: tuned (Stage 1 tree_rich + native_cat, Stage 2 Optuna TPE)")
+    if not _exists("regression/xgboost_reg/tuned"):
+        xgb_spec = get_spec("regression", "xgboost_reg")
+        xgb_trials_df: pd.DataFrame | None = None
+        xgb_tuning_sum: dict[str, Any] | None = None
+        xgb_out_dir = cfg_path("outputs") / "regression" / "xgboost_reg"
+        stage2_csv = xgb_out_dir / "stage2_tuning_results.csv"
+        if stage2_csv.exists():
+            raw_trials = pd.read_csv(stage2_csv)
+            p_cols = [c for c in raw_trials.columns if c.startswith("param_")]
+            xgb_trials_df = raw_trials[p_cols].copy()
+            if "best_n_estimators" in raw_trials.columns:
+                xgb_trials_df["param_n_estimators"] = raw_trials["best_n_estimators"]
+            xgb_trials_df["mean_test_score"] = -raw_trials["cv_rmse_mean"].astype(float)
+            xgb_trials_df["std_test_score"] = raw_trials["cv_rmse_std"].astype(float)
+            xgb_trials_df["mean_fit_time"] = raw_trials.get("duration_s", 0.0)
+            xgb_trials_df["rank_test_score"] = raw_trials["rank"].astype(int)
+            xgb_tuning_sum = {
+                "method": "optuna",
+                "scoring": xgb_spec.default_scoring,
+                "cv_folds": 5,
+                "n_candidates": int(len(xgb_trials_df)),
+                "best_cv_score": float(xgb_trials_df["mean_test_score"].max()),
+                "best_params": dict(xgb_spec.tuned_params),
+                "search_space": xgb_spec.search_space,
+            }
+        b_xgb1 = train_supervised_model(
+            "regression",
+            "xgboost_reg",
+            mode="tuned_preset",
+            variant_override="tuned",
+            evaluate_test=True,
+            store=store,
+            tuning_results_override=xgb_trials_df,
+            tuning_summary_override=xgb_tuning_sum,
+        )
+        built.append(b_xgb1.card.bundle_id)
 
     # 2. Classification (src/classification/): baseline + tuned (var_smoothing=1e-5, thr=0.60) + calibrated
     bump("Gaussian Naive Bayes: baseline (var_smoothing=1e-9, thr=0.50)")
@@ -898,7 +952,7 @@ def build_official_artifacts(
 
     # Set the canonical repo-selected variant per task as deployed
     deployed_targets = {
-        "regression": "regression/linear_regression/variant_selected",
+        "regression": "regression/xgboost_reg/tuned",
         "classification": "classification/gaussian_nb/tuned",
         "clustering": "clustering/kmeans/baseline_pca90",
     }

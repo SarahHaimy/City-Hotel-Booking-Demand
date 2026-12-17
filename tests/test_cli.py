@@ -211,3 +211,38 @@ def test_interactive_evaluate_requires_run_name():
         "evaluate", "--task", "regression", "--model", "linear_regression",
         "--run-name", "run_42", "--split", "test",
     ]]
+
+
+def test_cli_xgboost_alias_and_optuna_tune(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import src.training.service as svc_mod
+    from src.training.service import prepare_user_splits
+
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    monkeypatch.setattr(cli_mod, "get_store", lambda: store)
+
+    csv_path = _synthetic_csv(tmp_path, n=150)
+    tr, va, te, _ = prepare_user_splits(pd.read_csv(csv_path), task="regression", apply_cleaning=False)
+    monkeypatch.setattr(svc_mod, "ensure_task_splits", lambda _task: (tr, va, te))
+
+    xgb_spec = get_spec("regression", "xgboost_reg")
+    monkeypatch.setattr(
+        xgb_spec,
+        "search_space",
+        {
+            "regressor__regressor__max_depth": [3, 5],
+            "regressor__regressor__n_estimators": [20, 30],
+        },
+    )
+
+    rc = cli_mod.main([
+        "tune", "--task", "regression", "--model", "xgboost",
+        "--method", "optuna", "--cv", "3", "--n-iter", "3",
+        "--run-name", "xgb_optuna_cli",
+    ])
+    assert rc == 0
+    bundles = store.list_bundles(task="regression", model_id="xgboost_reg")
+    assert len(bundles) == 1
+    assert bundles[0].card.variant == "xgb_optuna_cli"
+    assert bundles[0].card.tuning_summary["method"] == "optuna"
+    trials = bundles[0].read_csv("tuning_results.csv")
+    assert trials is not None and len(trials) == 3

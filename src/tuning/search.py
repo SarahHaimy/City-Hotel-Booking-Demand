@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import itertools
+import time
 from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GridSearchCV, KFold, RandomizedSearchCV, StratifiedKFold
+from sklearn.model_selection import GridSearchCV, KFold, RandomizedSearchCV, StratifiedKFold, cross_val_score
 
 from src.config import SEED
 from src.evaluation.metrics import compute_clustering_metrics
@@ -15,6 +16,108 @@ from src.registry.specs import FeatureSpace, ModelSpec
 
 def _is_pipeline_param_grid(search_space: dict[str, list[Any]]) -> bool:
     return any("__" in k for k in search_space)
+
+
+def _run_optuna_supervised_search(
+    spec: ModelSpec,
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    base: dict[str, Any],
+    space: dict[str, list[Any]],
+    cv: Any,
+    cv_folds: int,
+    n_iter: int,
+    score_name: str,
+    feature_space: FeatureSpace,
+    n_components: float | int | None,
+    progress_cb: Callable[[float, str], None] | None,
+) -> tuple[Any, dict[str, Any], pd.DataFrame, dict[str, Any]]:
+    """Run Optuna Bayesian TPE optimization over `space` (supports both config & pipeline params)."""
+    import optuna
+
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
+    is_pipe_grid = _is_pipeline_param_grid(space)
+    n_trials = max(1, int(n_iter))
+    trial_rows: list[dict[str, Any]] = []
+
+    def objective(trial: optuna.Trial) -> float:
+        sampled: dict[str, Any] = {}
+        for key, vals in space.items():
+            if not vals:
+                continue
+            if len(vals) == 1:
+                sampled[key] = vals[0]
+            else:
+                sampled[key] = trial.suggest_categorical(key, list(vals))
+
+        if progress_cb:
+            progress_cb(
+                min(0.95, 0.15 + 0.75 * (trial.number / n_trials)),
+                f"Optuna TPE trial {trial.number + 1}/{n_trials}…",
+            )
+
+        t0 = time.perf_counter()
+        if is_pipe_grid:
+            est = spec.build_pipeline(base, feature_space, n_components)
+            if sampled:
+                est.set_params(**sampled)
+        else:
+            est = spec.build_pipeline({**base, **sampled}, feature_space, n_components)
+
+        fold_scores = cross_val_score(est, X_train, y_train, cv=cv, scoring=score_name, n_jobs=2)
+        fit_time = (time.perf_counter() - t0) / max(cv_folds, 1)
+        mean_s = float(np.mean(fold_scores))
+        std_s = float(np.std(fold_scores))
+
+        row: dict[str, Any] = {f"param_{k}": v for k, v in sampled.items()}
+        row["mean_test_score"] = mean_s
+        row["std_test_score"] = std_s
+        row["mean_fit_time"] = round(fit_time, 4)
+        trial_rows.append(row)
+        return mean_s
+
+    study = optuna.create_study(
+        direction="maximize",
+        sampler=optuna.samplers.TPESampler(seed=SEED),
+    )
+    study.optimize(objective, n_trials=n_trials, show_progress_bar=False)
+
+    best_sampled: dict[str, Any] = {}
+    for key, vals in space.items():
+        if not vals:
+            continue
+        best_sampled[key] = vals[0] if len(vals) == 1 else study.best_params[key]
+
+    clean_best = dict(base)
+    if is_pipe_grid:
+        for k, v in best_sampled.items():
+            clean_best[k.split("__")[-1]] = v
+        best_model = spec.build_pipeline(base, feature_space, n_components)
+        if best_sampled:
+            best_model.set_params(**best_sampled)
+    else:
+        clean_best.update(best_sampled)
+        best_model = spec.build_pipeline(clean_best, feature_space, n_components)
+
+    best_model.fit(X_train, y_train)
+
+    trials_df = (
+        pd.DataFrame(trial_rows)
+        .sort_values("mean_test_score", ascending=False)
+        .reset_index(drop=True)
+    )
+    trials_df["rank_test_score"] = np.arange(1, len(trials_df) + 1)
+
+    summary = {
+        "method": "optuna",
+        "scoring": score_name,
+        "cv_folds": cv_folds,
+        "n_candidates": int(len(trials_df)),
+        "best_cv_score": float(study.best_value),
+        "best_params": clean_best,
+        "search_space": {k: [str(x) if x is None else x for x in v] for k, v in space.items()},
+    }
+    return best_model, clean_best, trials_df, summary
 
 
 def run_supervised_search(
@@ -43,6 +146,22 @@ def run_supervised_search(
         if spec.task == "classification"
         else KFold(n_splits=cv_folds, shuffle=True, random_state=SEED)
     )
+
+    if method == "optuna":
+        return _run_optuna_supervised_search(
+            spec=spec,
+            X_train=X_train,
+            y_train=y_train,
+            base=base,
+            space=space,
+            cv=cv,
+            cv_folds=cv_folds,
+            n_iter=n_iter,
+            score_name=score_name,
+            feature_space=feature_space,
+            n_components=n_components,
+            progress_cb=progress_cb,
+        )
 
     # Case A: config-level search space (e.g. LinearRegression variant parameters)
     if not _is_pipeline_param_grid(space):

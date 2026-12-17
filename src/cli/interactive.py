@@ -251,14 +251,16 @@ def _configure_and_run_action(
     elif action == "tune":
         argv = ["tune", "--task", spec.task, "--model", spec.model_id]
         method = _prompt_choice(
-            "Search method (1=random, 2=grid, h=help) [1]: ",
-            {"", "1", "2"},
-            "\nrandom = RandomizedSearchCV; grid = exhaustive GridSearchCV.\n",
+            "Search method (1=random, 2=grid, 3=optuna, h=help) [1]: ",
+            {"", "1", "2", "3"},
+            "\nrandom = RandomizedSearchCV; grid = exhaustive GridSearchCV; optuna = Optuna Bayesian TPE.\n",
             input_fn,
             output_fn,
         )
         if method == "2":
             argv.extend(["--method", "grid"])
+        elif method == "3":
+            argv.extend(["--method", "optuna"])
 
         run_name = _prompt_run_name(
             required=False,

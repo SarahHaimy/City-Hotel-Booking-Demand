@@ -50,7 +50,8 @@ from src.training.service import (  # noqa: E402
 MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("regression", "random_forest"): "random_forest_reg",
     ("regression", "rf"): "random_forest_reg",
-    ("regression", "xgboost"): "hist_gb_reg",
+    ("regression", "xgboost"): "xgboost_reg",
+    ("regression", "xgb"): "xgboost_reg",
     ("regression", "gradient_boosting"): "hist_gb_reg",
     ("regression", "decision_tree"): "decision_tree_reg",
     ("regression", "knn"): "knn_reg",
@@ -393,7 +394,7 @@ def build_parser() -> argparse.ArgumentParser:
     tu = sub.add_parser("tune", help="Run CV hyperparameter optimization for a supervised model")
     tu.add_argument("--task", choices=["regression", "classification"], required=True)
     tu.add_argument("--model", required=True)
-    tu.add_argument("--method", choices=["random", "grid"], default="random")
+    tu.add_argument("--method", choices=["random", "grid", "optuna"], default="random")
     tu.add_argument("--cv", type=int, default=5)
     tu.add_argument("--n-iter", type=int, default=10)
     tu.add_argument("--feature-space", choices=["original", "pca", "lda"], default="original")

@@ -46,10 +46,11 @@ def _synthetic_bookings(n: int = 160, seed: int = 42) -> pd.DataFrame:
 
 
 def test_registry_has_all_three_tracks():
-    assert [s.model_id for s in list_specs("regression")] == ["linear_regression"]
+    assert [s.model_id for s in list_specs("regression")] == ["linear_regression", "xgboost_reg"]
     assert [s.model_id for s in list_specs("classification")] == ["gaussian_nb"]
     assert [s.model_id for s in list_specs("clustering")] == ["kmeans"]
     assert get_spec("regression", "linear_regression").track_origin == "milestone_1"
+    assert get_spec("regression", "xgboost_reg").track_origin == "milestone_2_suite"
     assert get_spec("classification", "gaussian_nb").track_origin == "milestone_1"
     assert get_spec("clustering", "kmeans").track_origin == "milestone_1"
 
@@ -167,8 +168,98 @@ def test_job_runner_background_execution(tmp_path: Path):
     assert "Halfway" in runner.read_logs(rec.job_id)
 
 
+def test_xgboost_reg_baseline_tuned_optuna_pca_and_unseen_category(tmp_path: Path):
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    df = _synthetic_bookings(180)
+    tr, va, te, _ = prepare_user_splits(df, task="regression", apply_cleaning=False)
+
+    xgb_base = train_supervised_model(
+        task="regression",
+        model_id="xgboost_reg",
+        mode="baseline",
+        splits=(tr, va, te),
+        source="project",
+        evaluate_test=True,
+        store=store,
+    )
+    xgb_tuned = train_supervised_model(
+        task="regression",
+        model_id="xgboost_reg",
+        mode="custom",
+        custom_params={
+            "feature_set": "tree_rich",
+            "cat_encoding": "native_cat",
+            "n_estimators": 40,
+            "learning_rate": 0.1,
+            "max_depth": 5,
+        },
+        variant_override="tuned",
+        splits=(tr, va, te),
+        source="project",
+        evaluate_test=True,
+        set_as_deployed=True,
+        store=store,
+    )
+    xgb_optuna = train_supervised_model(
+        task="regression",
+        model_id="xgboost_reg",
+        mode="tune",
+        search_method="optuna",
+        search_space={
+            "regressor__regressor__max_depth": [3, 5],
+            "regressor__regressor__learning_rate": [0.05, 0.15],
+            "regressor__regressor__n_estimators": [20, 40],
+        },
+        cv_folds=3,
+        n_iter=3,
+        splits=(tr, va, te),
+        source="project",
+        variant_override="optuna_test",
+        evaluate_test=True,
+        store=store,
+    )
+    xgb_pca = train_supervised_model(
+        task="regression",
+        model_id="xgboost_reg",
+        mode="baseline",
+        feature_space="pca",
+        pca_components=0.90,
+        splits=(tr, va, te),
+        source="project",
+        evaluate_test=False,
+        store=store,
+    )
+
+    for b in (xgb_base, xgb_tuned, xgb_optuna, xgb_pca):
+        assert store.verify_bundle(b).status == "ok"
+        fw = b.read_csv("feature_weights.csv")
+        assert fw is not None and not fw.empty
+
+    # Verify Optuna tuning_results.csv schema expected by Tuning Lab
+    trials = xgb_optuna.read_csv("tuning_results.csv")
+    assert trials is not None and len(trials) == 3
+    assert {"mean_test_score", "std_test_score", "rank_test_score"}.issubset(trials.columns)
+    assert any(c.startswith("param_") for c in trials.columns)
+    assert xgb_optuna.card.tuning_summary["method"] == "optuna"
+
+    # Unseen category (Agent="99999") at inference must predict cleanly without error
+    unseen_booking = dict(next(iter(BOOKING_PRESETS.values())))
+    unseen_booking["Agent"] = "99999"
+    res = predict_single_booking(unseen_booking, store=store)
+    assert np.isfinite(res["regression"]["pred_adr"]) and res["regression"]["pred_adr"] >= 0.0
+
+    batch = predict_batch_dataframe(
+        va.head(15).assign(Agent="99999"),
+        reg_bundle_id=xgb_tuned.card.bundle_id,
+        store=store,
+    )
+    assert "pred_ADR" in batch.columns
+    assert np.isfinite(batch["pred_ADR"]).all() and (batch["pred_ADR"] >= 0.0).all()
+
+
 def test_cli_list_models(capsys: pytest.CaptureFixture[str]):
     rc = cli_main(["list-models", "--task", "regression"])
     out = capsys.readouterr().out
     assert rc == 0
     assert "linear_regression" in out
+    assert "xgboost_reg" in out

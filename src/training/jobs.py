@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import traceback
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -49,6 +50,7 @@ class JobRunner:
         self.runs_dir.mkdir(parents=True, exist_ok=True)
         self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="ml_job")
         self._cancel_flags: set[str] = set()
+        self._io_lock = threading.Lock()
 
     def _job_dir(self, job_id: str) -> Path:
         d = self.runs_dir / job_id
@@ -56,17 +58,19 @@ class JobRunner:
         return d
 
     def _write_record(self, rec: JobRecord) -> None:
-        jdir = self._job_dir(rec.job_id)
-        tmp = jdir / "status.json.tmp"
-        target = jdir / "status.json"
-        tmp.write_text(json.dumps(rec.to_dict(), indent=2, default=str), encoding="utf-8")
-        tmp.replace(target)
+        with self._io_lock:
+            jdir = self._job_dir(rec.job_id)
+            tmp = jdir / "status.json.tmp"
+            target = jdir / "status.json"
+            tmp.write_text(json.dumps(rec.to_dict(), indent=2, default=str), encoding="utf-8")
+            tmp.replace(target)
 
     def _append_log(self, job_id: str, line: str) -> None:
         ts = datetime.now(timezone.utc).strftime("%H:%M:%S")
-        log_path = self._job_dir(job_id) / "job.log"
-        with log_path.open("a", encoding="utf-8") as fh:
-            fh.write(f"[{ts}] {line}\n")
+        with self._io_lock:
+            log_path = self._job_dir(job_id) / "job.log"
+            with log_path.open("a", encoding="utf-8") as fh:
+                fh.write(f"[{ts}] {line}\n")
 
     def submit(
         self,
@@ -158,13 +162,14 @@ class JobRunner:
             self._append_log(job_id, "Cancellation requested")
 
     def get_job(self, job_id: str) -> JobRecord | None:
-        status_path = self.runs_dir / job_id / "status.json"
-        if not status_path.exists():
-            return None
-        try:
-            return JobRecord.from_dict(json.loads(status_path.read_text(encoding="utf-8")))
-        except Exception:
-            return None
+        with self._io_lock:
+            status_path = self.runs_dir / job_id / "status.json"
+            if not status_path.exists():
+                return None
+            try:
+                return JobRecord.from_dict(json.loads(status_path.read_text(encoding="utf-8")))
+            except Exception:
+                return None
 
     def read_logs(self, job_id: str, tail_lines: int = 80) -> str:
         log_path = self.runs_dir / job_id / "job.log"

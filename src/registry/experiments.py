@@ -47,13 +47,18 @@ def _flatten_card(card) -> list[dict[str, Any]]:
 def sync_experiments_log(store: ArtifactStore | None = None, out_path: Path | None = None) -> pd.DataFrame:
     """Rebuild outputs/experiments/results.csv from all available artifact bundles."""
     store = store or get_store()
-    out_path = Path(out_path) if out_path is not None else cfg_path("experiments_log")
+    if out_path is not None:
+        target_path = Path(out_path)
+    elif store.root_dir.resolve() == cfg_path("artifacts").resolve():
+        target_path = cfg_path("experiments_log")
+    else:
+        target_path = store.root_dir / "experiments_results.csv"
     all_rows: list[dict[str, Any]] = []
     for bundle in store.list_bundles():
         all_rows.extend(_flatten_card(bundle.card))
     df = pd.DataFrame(all_rows)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(out_path, index=False)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(target_path, index=False)
     return df
 
 

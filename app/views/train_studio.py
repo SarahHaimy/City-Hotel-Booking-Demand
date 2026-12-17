@@ -148,9 +148,17 @@ def _render() -> None:
             edited_space = render_search_space_editor(spec, key_prefix="ts_sse")
             if task != "clustering":
                 t1, t2, t3 = st.columns(3)
-                search_method = t1.selectbox("Search Strategy", options=["random", "grid"], format_func=lambda s: "RandomizedSearchCV" if s == "random" else "Exhaustive GridSearchCV")
+                search_method = t1.selectbox(
+                    "Search Strategy",
+                    options=["random", "grid", "optuna"],
+                    format_func=lambda s: {
+                        "random": "RandomizedSearchCV",
+                        "grid": "Exhaustive GridSearchCV",
+                        "optuna": "Optuna (Bayesian TPE)",
+                    }[s],
+                )
                 cv_folds = int(t2.slider("CV Folds (Train Split Only)", min_value=3, max_value=10, value=5))
-                n_iter = int(t3.slider("Max Candidate Trials (n_iter)", min_value=4, max_value=30, value=10))
+                n_iter = int(t3.slider("Max Candidate Trials (n_iter)", min_value=4, max_value=50, value=10))
 
     section_header(
         "Execution Controls & Run Metadata",
