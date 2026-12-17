@@ -56,6 +56,7 @@ SEED = 42
 
 DATA_DIR = ROOT / "data" / "preprocessed"
 OUTPUT_DIR = ROOT / "outputs" / "regression" / "linear_regression"
+BASE_OUTPUT_DIR = OUTPUT_DIR
 ARTIFACT_DIR = ROOT / "artifacts" / "regression" / "linear_regression"
 MODEL_PATH = ARTIFACT_DIR / "linear_regression.joblib"
 SUMMARY_PATH = ARTIFACT_DIR / "training_summary.json"
