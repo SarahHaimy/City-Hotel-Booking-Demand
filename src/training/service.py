@@ -843,7 +843,7 @@ def build_official_artifacts(
         return False
 
     generate_sample_csvs()
-    total_steps = 7 if core_only else 30
+    total_steps = 7 if core_only else 32
     step = 0
 
     def bump(msg: str) -> None:
@@ -1351,6 +1351,48 @@ def build_official_artifacts(
                 store=store,
             )
             built.append(a_tp.card.bundle_id)
+
+        # 3c. Clustering (src/clustering/gmm/): baseline_pca90 + tuned_pca90 on 53,053 rows (drop_zero_adr=False)
+        from src.data.data_cleaning import clean_data
+        from src.data.loader import load_h2
+
+        if (
+            "clustering/gmm/baseline_pca90" not in existing_ids
+            or "clustering/gmm/tuned_pca90" not in existing_ids
+        ):
+            df_gmm, _ = clean_data(load_h2(), drop_zero_adr=False)
+        else:
+            df_gmm = None
+
+        bump("GMM Clustering: baseline_pca90 (k=3, full cov, 11 feats, PCA 90%)")
+        if df_gmm is not None and not _exists("clustering/gmm/baseline_pca90"):
+            g_b0 = train_clustering_model(
+                "gmm",
+                mode="baseline",
+                feature_space="pca",
+                pca_components=0.90,
+                df=df_gmm,
+                dataset_name="H2 City Hotel (cleaned, drop_zero_adr=False)",
+                variant_override="baseline_pca90",
+                run_name="baseline_pca90",
+                store=store,
+            )
+            built.append(g_b0.card.bundle_id)
+
+        bump("GMM Clustering: tuned_pca90 (k=2, spherical, 7 non-price feats, n_init=10, PCA 90%)")
+        if df_gmm is not None and not _exists("clustering/gmm/tuned_pca90"):
+            g_t0 = train_clustering_model(
+                "gmm",
+                mode="tuned_preset",
+                feature_space="pca",
+                pca_components=0.90,
+                df=df_gmm,
+                dataset_name="H2 City Hotel (cleaned, drop_zero_adr=False)",
+                variant_override="tuned_pca90",
+                run_name="tuned_pca90",
+                store=store,
+            )
+            built.append(g_t0.card.bundle_id)
 
     # Set the canonical repo-selected variant per task as deployed
     deployed_targets = {

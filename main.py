@@ -73,6 +73,8 @@ MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("classification", "mlp"): "mlp_clf",
     ("classification", "naive_bayes"): "gaussian_nb",
     ("clustering", "hierarchical"): "agglomerative",
+    ("clustering", "gaussian_mixture"): "gmm",
+    ("clustering", "gaussian-mixture"): "gmm",
 }
 
 

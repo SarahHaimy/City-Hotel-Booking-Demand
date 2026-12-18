@@ -18,6 +18,13 @@ from src.clustering.agglomerative.pipeline import (
     VALID_METRICS,
     build_agglomerative_pipeline,
 )
+from src.clustering.gmm.pipeline import (
+    GMM_BASELINE_PARAMS,
+    GMM_TUNED_PARAMS,
+    VALID_COVARIANCE_TYPES,
+    VALID_FEATURE_SETS,
+    build_gmm_pipeline,
+)
 from src.clustering.k_means.features import FEATURE_SET, FORBIDDEN
 from src.clustering.k_means.preprocessing import build_preprocessor
 from src.config import SEED, get_config
@@ -291,6 +298,73 @@ register_model(
                 default="euclidean",
                 choices=VALID_METRICS,
                 help="Pairwise distance metric ('euclidean', 'manhattan', 'cosine'; ward requires euclidean).",
+            ),
+        ],
+    )
+)
+
+
+register_model(
+    ModelSpec(
+        model_id="gmm",
+        task="clustering",
+        display_name="Gaussian Mixture Model (GMM)",
+        family="mixture",
+        description=(
+            "Probabilistic mixture clustering (`src/clustering/gmm/`) over the shared leakage-free "
+            "H2 feature space (`log1p` + `StandardScaler` + optional 90% variance PCA). Baseline uses "
+            "all 11 features (k=3, full covariance); tuned uses 7 non-price planning features "
+            "(k=2, spherical covariance, n_init=10, 4 PCs retaining 97.09% variance)."
+        ),
+        assumptions_and_pros=(
+            "Models overlapping guest segments via soft posterior assignment probabilities (`predict_proba`) "
+            "and scales cleanly to all 53,053 cleaned bookings (including zero-ADR stays) with native "
+            "out-of-sample `predict()`."
+        ),
+        required_inputs=list(CLUSTER_RAW_INPUTS),
+        forbidden_inputs=sorted(FORBIDDEN),
+        params=[
+            ParamSpec("n_components", "Mixture Components (k)", "int", 3, low=2, high=10, step=1),
+            ParamSpec(
+                "covariance_type",
+                "Covariance Type",
+                "choice",
+                "full",
+                choices=VALID_COVARIANCE_TYPES,
+                help="Structure of each component's covariance matrix.",
+            ),
+            ParamSpec("n_init", "Initializations (n_init)", "int", 1, low=1, high=20, step=1),
+            ParamSpec("max_iter", "Max EM Iterations", "int", 100, low=50, high=500, step=50),
+            ParamSpec(
+                "feature_set",
+                "Feature Set",
+                "choice",
+                "all",
+                choices=VALID_FEATURE_SETS,
+                help="'all' (11 features, baseline) or 'non_price_7' (7 non-price planning features, tuned).",
+            ),
+        ],
+        baseline_params=dict(GMM_BASELINE_PARAMS),
+        tuned_params=dict(GMM_TUNED_PARAMS),
+        search_space={
+            "n_components": [2, 3, 4, 5, 6],
+            "covariance_type": ["full", "tied", "diag", "spherical"],
+        },
+        default_scoring="silhouette",
+        build_pipeline=build_gmm_pipeline,
+        supports_proba=True,
+        supports_predict_new=True,
+        supports_pca=True,
+        cost_hint="fast",
+        track_origin="milestone_2_suite",
+        supported_actions=("cluster",),
+        cli_options=[
+            ModelOptionSpec(
+                flag="--n-init",
+                dest="n_init",
+                kind="int",
+                default=1,
+                help="Number of EM initializations.",
             ),
         ],
     )

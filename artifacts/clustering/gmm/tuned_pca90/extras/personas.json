@@ -1,0 +1,18 @@
+[
+  {
+    "cluster": 0,
+    "title": "Short-Lead \u00b7 Standard-Rate \u00b7 Short-Stay Business / Repeat",
+    "size": 12619,
+    "size_pct": 23.8,
+    "posthoc_cancel_rate": 0.164,
+    "summary": "23.8% of bookings \u2014 avg lead time 15 days, 1.7 nights, 1.49 guests, \u20ac101/night ADR, 0.48 special requests (primary channel: Online TA)."
+  },
+  {
+    "cluster": 1,
+    "title": "Long-Lead \u00b7 Standard-Rate \u00b7 Extended-Stay Tourists",
+    "size": 40434,
+    "size_pct": 76.2,
+    "posthoc_cancel_rate": 0.345,
+    "summary": "76.2% of bookings \u2014 avg lead time 98 days, 3.6 nights, 2.19 guests, \u20ac115/night ADR, 0.78 special requests (primary channel: Online TA)."
+  }
+]
