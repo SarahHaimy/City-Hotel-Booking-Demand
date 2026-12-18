@@ -1,0 +1,5 @@
+cluster,LeadTime,TotalNights,TotalGuests,ADR,TotalOfSpecialRequests,HasChildren,HasParking,IsRepeatedGuest,MarketSegment_mode,CustomerType_mode,Meal_mode,size,size_pct
+0,104.48,3.64,1.84,97.57,0.01,0.02,0.02,0.01,Online TA,Transient,BB,16041,30.7
+1,94.81,3.62,1.97,107.57,1.42,0.04,0.03,0.0,Online TA,Transient,BB,17656,33.7
+2,82.74,3.27,3.18,167.87,0.9,0.48,0.05,0.0,Online TA,Transient,BB,8221,15.7
+3,8.1,1.62,1.5,103.64,0.44,0.02,0.06,0.11,Online TA,Transient,BB,10400,19.9

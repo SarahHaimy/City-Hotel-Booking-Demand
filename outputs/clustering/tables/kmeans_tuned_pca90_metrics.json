@@ -1,0 +1,81 @@
+{
+  "bundle_id": "clustering/kmeans/tuned_pca90",
+  "params": {
+    "n_clusters": 4,
+    "init": "k-means++",
+    "n_init": 10,
+    "max_iter": 300
+  },
+  "metrics": {
+    "n_clusters": 4,
+    "n_rows": 52318,
+    "noise_count": 0,
+    "noise_pct": 0.0,
+    "cluster_sizes": [
+      16041,
+      17656,
+      8221,
+      10400
+    ],
+    "cluster_size_map": {
+      "0": 16041,
+      "1": 17656,
+      "2": 8221,
+      "3": 10400
+    },
+    "min_cluster_pct": 0.15713521159065713,
+    "silhouette": 0.19289145296536536,
+    "davies_bouldin": 1.639084184529182,
+    "calinski_harabasz": 10855.116360580247,
+    "inertia": 184856.53341751453
+  },
+  "pca_info": {
+    "requested_components": 0.9,
+    "components_kept": 7,
+    "variance_kept": 0.9063047112888365,
+    "explained_variance_ratio": [
+      0.27489142692261187,
+      0.1987449391489314,
+      0.14345640847588076,
+      0.10618185404237586,
+      0.0890618068050735,
+      0.057429351126437225,
+      0.03653892476752596
+    ]
+  },
+  "train_time_s": 42.4108,
+  "personas": [
+    {
+      "cluster": 0,
+      "title": "Long-Lead \u00b7 Standard-Rate \u00b7 Online TA Travelers",
+      "size": 16041,
+      "size_pct": 30.7,
+      "posthoc_cancel_rate": 0.432,
+      "summary": "30.7% of bookings \u2014 avg lead time 104 days, 3.6 nights, 1.84 guests, \u20ac98/night ADR, 0.01 special requests (primary channel: Online TA)."
+    },
+    {
+      "cluster": 1,
+      "title": "Mid-Lead \u00b7 Standard-Rate \u00b7 Online TA Travelers",
+      "size": 17656,
+      "size_pct": 33.7,
+      "posthoc_cancel_rate": 0.246,
+      "summary": "33.7% of bookings \u2014 avg lead time 95 days, 3.6 nights, 1.97 guests, \u20ac108/night ADR, 1.42 special requests (primary channel: Online TA)."
+    },
+    {
+      "cluster": 2,
+      "title": "Mid-Lead \u00b7 Premium-ADR \u00b7 Family / Leisure Party",
+      "size": 8221,
+      "size_pct": 15.7,
+      "posthoc_cancel_rate": 0.38,
+      "summary": "15.7% of bookings \u2014 avg lead time 83 days, 3.3 nights, 3.18 guests, \u20ac168/night ADR, 0.90 special requests (primary channel: Online TA)."
+    },
+    {
+      "cluster": 3,
+      "title": "Short-Lead \u00b7 Standard-Rate \u00b7 Short-Stay Business / Repeat",
+      "size": 10400,
+      "size_pct": 19.9,
+      "posthoc_cancel_rate": 0.148,
+      "summary": "19.9% of bookings \u2014 avg lead time 8 days, 1.6 nights, 1.50 guests, \u20ac104/night ADR, 0.44 special requests (primary channel: Online TA)."
+    }
+  ]
+}

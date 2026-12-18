@@ -1,9 +1,8 @@
-# City Hotel Booking Demand: Machine Learning & Predictive Modeling
+# City Hotel Booking Demand (H2): End-to-End Machine Learning System
 
-An end-to-end machine learning repository analyzing booking demand patterns, room pricing, and cancellation behavior on the **City Hotel (H2)** dataset (`79,330` bookings, `31` source variables). The project implements reproducible, leakage-free data pipelines alongside three core analytical tracks: **ADR (Average Daily Rate) regression** (4 model families), **cancellation classification** (4 model families), and **unsupervised customer segmentation** (2 clustering families), unified under a central `ModelSpec` registry, CLI (`main.py`), and Streamlit + Bklit ML Studio (`app/`).
+An end-to-end, reproducible, zero-leakage machine learning system for the **City Hotel (`H2.csv`)** Property Management System (PMS) dataset (Lisbon, July 2015 – August 2017; `79,330` raw bookings, `31` source variables; `H1.csv` never merged). The repository spans **three core analytical tracks** — **ADR regression**, **cancellation classification**, and **unsupervised customer segmentation** — unified behind a central `ModelSpec` registry, a full CLI (`main.py`), and a 12-page interactive Streamlit ML Studio (`app/streamlit_app.py`).
 
-> [!NOTE]
-> **Project Status**: **Complete across all three analytical tracks (10 registered model families, 30 saved artifact bundles).** Includes baseline-vs-tuned benchmarks, Optuna/Grid/Random CV hyperparameter tuning, PCA/LDA dimensionality reduction experiments, anti-leakage verification, and interactive deployment routing.
+For the full technical write-up synthesizing all tracks, ablations, PCA/LDA studies, leakage audits, and business recommendations, see [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md) and [`docs/PROJECT_REPORT.pdf`](docs/PROJECT_REPORT.pdf).
 
 ---
 
@@ -11,45 +10,75 @@ An end-to-end machine learning repository analyzing booking demand patterns, roo
 
 | Layer | Technology |
 |---|---|
-| Language | Python 3.13+ |
-| Core ML & Boosting | scikit-learn (`1.9.1`), XGBoost (`3.4.1`), Optuna (`5.1.0`) |
-| Data Processing | pandas (`3.1.0`), numpy (`2.5.4`), scipy (`1.18.1`) |
-| Model Serialization | joblib (`1.6.0`) |
-| GUI & Interactive Charts | Streamlit (`1.67.0`), Bklit React/SVG chart bundle (`app/assets/`), matplotlib (`3.11.2`), seaborn (`0.13.2`) |
-| Testing | pytest (`7.4.2`) |
-| Architecture Pattern | Scikit-learn `Pipeline` & `ColumnTransformer` with strict pre-booking leakage isolation |
+| Language | Python 3.13+ (`SEED = 42` across all tracks) |
+| Core ML & Optimization | `scikit-learn` (`1.9.1`), `xgboost` (`3.4.1`), `optuna` (`5.1.0`) |
+| Data & Numerics | `pandas` (`3.1.0`), `numpy` (`2.5.4`), `scipy` (`1.18.1`) |
+| Serialization & Config | `joblib` (`1.6.0`), `PyYAML` (`6.0.4`) |
+| Interactive GUI & Charts | `streamlit` (`1.67.0`), `plotly` (`7.2.0`), `matplotlib` (`3.11.2`), `seaborn` (`0.13.2`) |
+| Automated QA | `pytest` (`7.4.2`) — 61 tests across data, pipelines, CLI, and all 12 GUI pages |
+| Architecture Pattern | Picklable `Pipeline` / `ColumnTransformer` + central `ModelSpec` registry with zero leakage |
 
 ---
 
-## Core Tracks & Pipeline Architecture
+## Core Tracks & Architecture
 
-### 1. Data Cleaning & Anti-Leakage Pipeline
-- **Strict Separation of Concerns**: Preprocessing is partitioned into stateless structural cleaning (`clean_data()` before splitting) and data-dependent transformations (`SimpleImputer`, `StandardScaler`, `OneHotEncoder`, `PCA`, `LDA`) fitted exclusively on the training split.
-- **Stratified Partitioning**: Disjoint 70% train / 15% validation / 15% test splits stratified on `IsCanceled` (`seed=42`) to preserve outcome distributions across sets (`data/preprocessed/` for regression: `36,622 / 7,848 / 7,848`; `data/bayes/` for classification: `37,289 / 7,991 / 7,991`).
-- **Leakage Guards**: Automated assertions prohibit downstream outcome and post-booking fields (`ReservationStatus`, `ReservationStatusDate`, `AssignedRoomType`, `BookingChanges`, `DaysInWaitingList`, plus `DepositType` in classification/clustering) from entering feature matrices.
-- **Normalization & Cleansing**: Whitespace stripping, explicit type coercion (`Agent`/`Company` to nullable string IDs), guest count validation, zero-night filtering, `Babies -> HasBabies` mapping, and dropping sparse fields (`Company` ~95% missing).
+### 1. Stateless Data Cleaning & Anti-Leakage Governance
+- **Stateless Cleaning (`src/data/data_cleaning.py`):** Strips text whitespace, normalizes `"NULL"`/`""` to `NaN`, removes **25,902 exact duplicates** (dropping raw cancellation rate from `41.73%` to `30.1%–30.5%` and preventing train/test duplicate leakage), drops `Company` (`95.35%` missing), removes invalid zero-guest rows (`154`) and the single `ADR = €5,400` anomaly, and applies the documented 1-to-1 rename `Babies → HasBabies`.
+- **Task-Specific Cohorts:**
+  - **Regression (`data/preprocessed/`) & K-Means/Agglomerative:** `drop_zero_adr=True, keep_zero_nights=False` → **52,318** paying bookings (`36,622` train / `7,848` val / `7,848` test).
+  - **Classification (`data/bayes/`):** `drop_zero_adr=False, keep_zero_nights=True` → **53,271** bookings (`37,289` train / `7,991` val / `7,991` test; exact `30.10%` cancel rate across splits), avoiding outcome-conditioned filtering.
+- **Strict Booking-Creation Leakage Guards (`src/data/schema.py`):** Runtime assertions prohibit direct outcomes (`ReservationStatus`, `ReservationStatusDate`, `IsCanceled`), post-booking mutations (`AssignedRoomType`, `BookingChanges`, `DaysInWaitingList`), and indirect outcome proxies (`DepositType` in classification/clustering — `"Non Refund"` has `>99%` cancellation due to post-hoc fee coding).
 
-### 2. Regression: ADR Prediction (`TARGET = "ADR"`)
-- **Objective**: Forecast the Average Daily Rate (ADR, EUR/night) of paying bookings at reservation entry to support revenue management.
-- **Registered Models (`src/regression/`)**:
-  - `linear_regression`: OLS inside `TransformedTargetRegressor` (`log1p`/`expm1`) with 6-stage variant ablation (5-fold CV RMSE `20.40`, Test RMSE `20.42`, $R^2 = 0.740$).
-  - `elastic_net`: L1 + L2 regularized linear model tuning `alpha`, `l1_ratio`, and `agent_min_frequency=1` (Test RMSE `20.26`, $R^2 = 0.744$).
-  - `random_forest_reg`: 100/200-tree `RandomForestRegressor` with `DepositType` conservatively withheld and PCA-90% comparison (Tuned Test RMSE `14.75`, $R^2 = 0.865$).
-  - `xgboost_reg` *(Deployed)*: `XGBRegressor` with `tree_rich` features, native categorical splits, and 50-trial Optuna TPE tuning (Test RMSE `13.17`, MAE `7.16`, $R^2 = 0.892$).
+### 2. Task A — ADR Regression (`TARGET = "ADR"`, Paying Bookings `ADR > 0`)
+*4 implemented model families: Linear Regression (OLS), ElasticNet (L1+L2), Random Forest Regressor, and XGBoost Regressor (Deployed).*
 
-### 3. Classification: Booking Cancellation (`TARGET = "IsCanceled"`)
-- **Objective**: Predict whether a booking will be canceled (`0 = No`, `1 = Yes`) using only reservation-entry attributes (`DepositType` and `ADR` excluded).
-- **Registered Models (`src/classification/`)**:
-  - `gaussian_nb`: `GaussianNB` with `var_smoothing=1e-5`, optional 5-fold Sigmoid `CalibratedClassifierCV`, decision-threshold tuning, and Original vs PCA vs 1D LDA comparison.
-  - `decision_tree`: CART `DecisionTreeClassifier` with pre-pruning (`max_depth=10`, `min_samples_leaf=30`), cost-complexity pruning (`ccp_alpha=5e-4`), and balanced class weighting (Test F1 `0.5544`).
-  - `mlp_clf`: Multi-layer perceptron (`(128, 64, 32)`, `tanh`, `alpha=1e-5`, early stopping) with Original, PCA-90%, and 1D LDA comparisons (Tuned Test F1 `0.5611`, ROC-AUC `0.7419`).
-  - `xgboost_clf` *(Deployed)*: `XGBClassifier` adopting `Agent` via Stage 1 ablation (`+4.5%` Val F1) and 50-trial Optuna TPE + threshold `0.31` (Test F1 `0.5935`, ROC-AUC `0.7771`, PR-AUC `0.6208`, Brier `0.1648`).
+| Model Family | Variant | Features / Space | 5-Fold CV RMSE | Val RMSE | Val R² | Test MAE | Test MedAE | Test RMSE | Test R² |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **Linear Regression (OLS)** | Baseline (`raw ADR, amf=50`) | Original (99) | €20.94 ± 0.34 | €20.83 | 0.7201 | €14.62 | €11.15 | €20.94 | 0.7269 |
+| **Linear Regression (OLS)** | Variant Selected (`log1p, amf=10`, 480-grid) | Original (141) | €20.40 ± 0.32 | €20.23 | 0.7361 | €13.84 | €10.09 | €20.42 | 0.7401 |
+| **ElasticNet (L1+L2)** | Baseline (`alpha=1e-3, l1=0.5`) | Original (141) | €21.00 ± 0.26 | €20.93 | 0.7175 | €14.48 | €10.74 | €21.13 | 0.7219 |
+| **ElasticNet (L1+L2)** | Tuned (`alpha=2e-5, l1=0.05, amf=1`) | Original (260; 240 active) | €20.31 ± 0.27 | €20.16 | 0.7379 | €13.76 | €10.03 | €20.26 | 0.7442 |
+| **Random Forest** | Baseline (`100 trees`, no `DepositType`) | Original (96) | €16.46 ± 0.19* | €14.69 | 0.8608 | — | — | — | — |
+| **Random Forest** | Tuned (`200 trees, max_features=0.7`) | Original (96) | €16.09 ± 0.23* | €14.45 | 0.8654 | €8.01 | €4.24 | €14.75 | 0.8645 |
+| **Random Forest** | Tuned + PCA (90.27% var) | PCA (23 PCs) | €21.15 ± 0.25* | €19.71 | 0.7495 | — | — | — | — |
+| **XGBoost Regressor** | Baseline (untuned defaults) | Original (127 OHE) | €15.63 ± 0.39 | €14.77 | 0.8594 | €9.36 | €6.24 | €14.87 | 0.8622 |
+| **XGBoost Regressor** | **Optuna TPE Tuned (Deployed)** | **Native Cat (28)** | **€13.75 ± 0.40** | **€12.84** | **0.8937** | **€7.16** | **€3.95** | **€13.17** | **0.8918** |
 
-### 4. Clustering: Customer Segmentation
-- **Objective**: Discover distinct behavioral guest cohorts without target labels (`IsCanceled` strictly excluded).
-- **Registered Models (`src/clustering/`)**:
-  - `kmeans` *(Deployed: `baseline_pca90`)*: `log1p` + `StandardScaler` + frequency-filtered `OneHotEncoder` + 90% variance PCA (`7` components) + Lloyd's `KMeans` ($k=3$, Silhouette `0.1802`, Calinski-Harabasz `11,518.79`).
-  - `agglomerative`: Bottom-up hierarchical clustering (`ward`/`complete`/`average` linkages, `euclidean`/`manhattan`/`cosine` metrics, truncated dendrogram export) fitted on a deterministic 6,000-row representative sample.
+*\*Random Forest CV logged with 2 folds; all other regression models use 5-fold CV.*
+
+### 3. Task B — Cancellation Classification (`TARGET = "IsCanceled"`, 30.10% Positive)
+*4 implemented model families: Gaussian Naive Bayes, Decision Tree (CART), Multilayer Perceptron (MLP, original space), and XGBoost Classifier (Deployed).*
+
+| Model Family | Variant | Space / Feats | Thr | Val F1 | Val AUC | Test Prec | Test Rec | Test F1 | Test AUC | Test PR-AUC | Test Brier |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Gaussian NB** | Baseline (`vs=1e-9`) | Orig (43) | 0.50 | 0.5241 | 0.6754 | 0.3740 | 0.7929 | 0.5083 | 0.6613 | 0.4352 | 0.4194 |
+| **Gaussian NB** | Tuned (`vs=1e-5`) | Orig (43) | 0.60 | 0.5326 | 0.6847 | 0.3905 | 0.7580 | 0.5155 | 0.6668 | 0.4520 | 0.3142 |
+| **Gaussian NB** | Calibrated (5-fold Sigmoid) | Orig (43) | 0.30 | 0.5326 | 0.6852 | 0.3917 | 0.7509 | 0.5148 | 0.6670 | 0.4553 | 0.1961 |
+| **Gaussian NB** | PCA (90.80% var) / LDA (1D) | PCA (15) / LDA (1) | 0.50 | 0.4692 / 0.2571 | 0.6788 / 0.7123 | — | — | — | — | — | — |
+| **Decision Tree** | Baseline (unconstrained Gini) | Orig (43) | 0.50 | 0.4740 | 0.6203 | 0.4520 | 0.4723 | 0.4620 | 0.6157 | 0.3834 | 0.3159 |
+| **Decision Tree** | Tuned (`entropy, d=10, leaf=30, ccp=5e-4, bal.`) | Orig (43) | 0.50 | 0.5767 | 0.7399 | 0.4290 | 0.7834 | 0.5544 | 0.7194 | 0.5183 | 0.2104 |
+| **MLP Neural Net** | Baseline (`test1`, `(100,)`) | Orig (43) | 0.50 | 0.3639 | 0.7464 | 0.6399 | 0.2520 | 0.3616 | 0.7397 | 0.5758 | 0.1751 |
+| **MLP Neural Net** | Tuned (`tune1`, `(128,), relu`, 480-grid) | Orig (43) | 0.25 | 0.5717 | 0.7470 | 0.4510 | 0.7306 | 0.5577 | 0.7385 | 0.5704 | 0.1777 |
+| **XGBoost Classifier** | Baseline (13 cols, defaults) | Orig (43) | 0.50 | 0.3884 | 0.7603 | 0.6405 | 0.2711 | 0.3810 | 0.7464 | 0.5821 | 0.1735 |
+| **XGBoost Classifier** | **Optuna TPE Tuned (13 + `Agent`, Deployed)** | **Orig (127)** | **0.30** | **0.6107** | **0.7845** | **0.4875** | **0.7688** | **0.5966** | **0.7771** | **0.6208** | **0.1648** |
+
+### 4. Task C — Unsupervised Guest Segmentation (Clustering)
+*2 algorithms registered in repository (`kmeans`, `agglomerative`) + standalone Gaussian Mixture Model (GMM) study documented in [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md).*
+
+| Algorithm / Variant | Rows (`n`) | Feature Space | `k` | Silhouette ↑ | Davies-Bouldin ↓ | Calinski-Harabasz ↑ | Inertia ↓ | Min Cluster % | Supports `.predict()`? |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---|
+| **K-Means (`baseline_nopca`)** | 52,318 | Original (22 cols) | 3 | 0.1594 | 1.9100 | 10,035.76 | 239,173.72 | 22.21% | Yes |
+| **K-Means (`baseline_pca90`, Deployed)** | 52,318 | PCA 90.63% (7 PCs) | 3 | 0.1802 | 1.7631 | 11,518.79 | 208,232.13 | 22.20% | Yes |
+| **K-Means (`tuned_pca90`, `k=2..8` sweep)** | **52,318** | **PCA 90.63% (7 PCs)** | **4** | **0.1929** | **1.6391** | **10,855.12** | **184,856.53** | **15.71%** | **Yes** |
+| **Agglomerative (`baseline_nopca`)** | 6,000 | Original (21 cols) | 3 | 0.1449 | 2.0626 | 945.21 | — | 26.75% | No |
+| **Agglomerative (`baseline_pca90`)** | 6,000 | PCA 90.51% (7 PCs) | 3 | 0.1247 | 1.9050 | 939.39 | — | 17.78% | No |
+| **Agglomerative (`tuned_pca90`, 49-grid)** | 6,000 | PCA 90.51% (7 PCs) | 2 | **0.2261** *(5-seed mean 0.1748)* | 1.7547 | 1,043.59 | — | 17.78% | No |
+
+*Tuned K-Means (`k = 4`, 90% PCA) discovers four sharply separated personas (post-hoc cancellation rate spans **14.8% to 43.2%**, a 2.9× spread without ever seeing `IsCanceled` during fitting):*
+- **Cluster 0 (30.7%)**: Long-Lead, Low-Commitment Online TA (`104.5`d lead, `3.64` nights, `€97.57` ADR, `0.01` special requests — **43.2% cancel rate**).
+- **Cluster 1 (33.7%)**: Mid-Lead, High-Engagement Couples (`94.8`d lead, `3.62` nights, `€107.57` ADR, `1.42` special requests — **24.6% cancel rate**).
+- **Cluster 2 (15.7%)**: Premium Family / Group Leisure (`82.7`d lead, `3.18` guests, `€167.87` ADR, `48%` with children — **38.0% cancel rate**).
+- **Cluster 3 (19.9%)**: Last-Minute Short-Stay Business / Repeat (`8.1`d lead, `1.62` nights, `11%` repeat guests, `6%` parking — **14.8% cancel rate**).
 
 ---
 
@@ -57,48 +86,52 @@ An end-to-end machine learning repository analyzing booking demand patterns, roo
 
 ```text
 City-Hotel-Booking-Demand/
-├── app/                                      # Multipage Streamlit + Bklit ML Studio
-│   ├── streamlit_app.py                      # App entry point & navigation (12 pages)
-│   ├── components/                           # Booking form, model cards, Bklit chart bridge, param editor
-│   └── views/                                # Home, Data Explorer, Leakage Audit, Catalog, Compare, Tuning Lab, Predict, Batch Evaluate, Train Studio, Clustering, PCA/LDA, Artifacts
-├── artifacts/                                # Serialized ArtifactStore bundles (pipeline.joblib + model_card.json)
-│   ├── deployed.json                         # Active production routing pointers per task
-│   ├── regression/                           # linear_regression, elastic_net, random_forest_reg, xgboost_reg
-│   ├── classification/                       # gaussian_nb, decision_tree, mlp_clf, xgboost_clf
-│   └── clustering/                           # kmeans, agglomerative
-├── config.yaml                               # Single source of truth for paths, cleaning flags, seeds, sampling caps
+├── app/                                      # 12-page Streamlit + Plotly/Bklit ML Studio
+│   ├── streamlit_app.py                      # Main multipage entry point
+│   ├── views/                                # Executive Overview, Data Explorer, Leakage Audit,
+│   │                                         # Model Catalog, Compare, Tuning Lab, Predict,
+│   │                                         # Batch Evaluate, Train Studio, Clustering, PCA/LDA, Artifacts
+│   └── components/                           # Reusable UI cards, charts, forms, job monitor
+├── artifacts/                                # Serialized pipelines, model cards & deployed.json
+│   ├── deployed.json                         # Active production pointers per track
+│   ├── regression/{linear_regression,elastic_net,random_forest_reg,xgboost_reg}/
+│   ├── classification/{gaussian_nb,decision_tree,mlp_clf,xgboost_clf}/
+│   ├── clustering/{kmeans,agglomerative}/
+│   └── user/                                 # User-trained bundles persisted from Train Studio
 ├── data/
-│   ├── H2.csv                                # Raw City Hotel dataset (79,330 rows)
-│   ├── bayes/                                # Classification splits (drop_zero_adr=False, keep_zero_nights=True)
-│   ├── preprocessed/                         # Regression splits (drop_zero_adr=True, keep_zero_nights=False)
-│   └── samples/                              # 250-row labeled & unlabeled sample slices
+│   ├── H2.csv                                # Raw City Hotel dataset (79,330 × 31)
+│   ├── preprocessed/                         # Regression 70/15/15 splits (52,318 paying rows)
+│   ├── bayes/                                # Classification 70/15/15 splits (53,271 rows)
+│   └── samples/                              # Sample labeled & unlabeled CSVs for GUI/CLI demos
 ├── docs/
-│   ├── CLI_REFERENCE.md                      # Complete CLI flags, options, and model aliases
-│   ├── DEMO_SCRIPT.md                        # 10-minute live walkthrough guide
-│   ├── MODEL_CONTRACT.md                     # Guide for registering new models via ModelSpec
-│   └── random_forest_regression.md           # Random Forest regression experiment notes
+│   ├── PROJECT_REPORT.md                     # Comprehensive whole-project technical report
+│   ├── PROJECT_REPORT.pdf                    # Styled PDF whole-project report
+│   ├── CLI_REFERENCE.md                      # Full unified CLI documentation
+│   ├── MODEL_CONTRACT.md                     # ModelSpec plugin registration contract
+│   ├── DEMO_SCRIPT.md                        # 10-minute live discussion walkthrough
+│   └── random_forest_regression.md           # Random Forest ADR experiment notes
 ├── outputs/
-│   ├── clustering/                           # Clustering summary tables & plots
-│   ├── eda/                                  # Automated EDA tables & PNG figures
-│   ├── experiments/results.csv               # Unified flat leaderboard synced from all bundles
+│   ├── eda/{figures,tables}/                 # Automated EDA charts & statistical audit tables
+│   ├── experiments/results.csv               # Unified flat experiment log across all saved bundles
+│   ├── regression/{linear_regression,elastic_net,xgboost_reg}/
 │   ├── random_forest_regression/             # Random Forest validation/test diagnostics
-│   └── regression/ & classification/         # Model-specific ablation, Optuna trial, and diagnostic outputs
+│   ├── classification/xgboost_clf/           # Stage 1 ablations & Stage 2 Optuna trials
+│   └── clustering/{figures,tables}/          # K-Means (baseline + tuned k-sweep) & Agglomerative outputs
 ├── src/
-│   ├── cli/                                  # Interactive CLI menu & run-name/option validation
-│   ├── classification/                       # GNB, Decision Tree, MLP, and XGBoost Classifier tracks
-│   ├── clustering/                           # K-Means and Agglomerative Clustering tracks
-│   ├── config.py                             # Config loader (config.yaml)
-│   ├── data/                                 # Loader, stateless cleaning, stratified splitting, schema & validation
-│   ├── eda/                                  # Automated EDA script (run_eda1.py)
-│   ├── evaluation/                           # Metrics, Bklit chart payloads, narrative summary, HTML/MD reports
-│   ├── inference/                            # Single booking, batch scoring, consensus, and What-If sweeps
-│   ├── registry/                             # ModelSpec, ModelCard, ArtifactStore, and experiment log sync
-│   ├── regression/                           # Linear Regression, ElasticNet, Random Forest, and XGBoost Regressor tracks
-│   ├── training/                             # Unified training service & background JobRunner
-│   └── tuning/                               # GridSearchCV, RandomizedSearchCV, Optuna TPE, and unsupervised grid search
-├── tests/                                    # Pytest suite (data pipelines, CLI, pipelines, MLP, Agglomerative, AppTest GUI)
-├── main.py                                   # Unified CLI & GUI launcher
-└── requirements.txt                          # Python dependencies
+│   ├── data/                                 # loader, data_cleaning, data_split, schema, validation
+│   ├── registry/                             # specs, registry, artifacts, model_card, experiments
+│   ├── regression/                           # models, linear_regression/, elasticNet/, random_forest/, xgboost_reg/
+│   ├── classification/                       # models, gaussian_nb_*, decision_tree_*, mlp*, xgboost_clf/
+│   ├── clustering/                           # models, k_means/, agglomerative/
+│   ├── training/                             # Unified training/tuning service & background job runner
+│   ├── tuning/                               # GridSearchCV, RandomizedSearchCV & Optuna TPE engine
+│   ├── evaluation/                           # Metrics, threshold sweeps, segment audits, Plotly figures
+│   ├── inference/                            # Deployed single-booking & batch scoring utilities
+│   └── cli/                                  # Interactive menu & safe run-directory management
+├── tests/                                    # 61 pytest tests (data, pipelines, CLI, MLP, Agglom., 12 GUI pages)
+├── config.yaml                               # Central seed, paths, cleaning flags & sampling caps
+├── main.py                                   # Unified CLI entry point
+└── requirements.txt                          # Pinned dependencies
 ```
 
 ---
@@ -108,141 +141,51 @@ City-Hotel-Booking-Demand/
 ### 1. Environment Setup
 
 ```bash
-# Clone the repository
 git clone https://github.com/SarahHaimy/City-Hotel-Booking-Demand.git
 cd City-Hotel-Booking-Demand
-
-# Create and activate virtual environment
 python -m venv .venv
 source .venv/bin/activate       # Windows: .\.venv\Scripts\activate
-
-# Install dependencies
 pip install -r requirements.txt
 ```
 
-### 2. Build Artifacts & Launch the Interactive GUI (Streamlit + Bklit ML Studio)
+### 2. Launch the Interactive ML Studio (Streamlit)
 
 ```bash
-# Build all official baseline, tuned, and PCA/LDA artifact bundles (first run or fresh clone)
-python main.py build-artifacts
+# Build official artifact bundles on a fresh clone (if .joblib binaries are omitted from ZIP)
+python main.py build-artifacts --resume
 
-# Launch the multipage GUI application
+# Launch the 12-page Streamlit ML Studio
 python main.py gui
 # Equivalent direct command:
 streamlit run app/streamlit_app.py
 ```
 
-The GUI exposes 12 integrated workspaces:
-- **Executive Overview**: Active deployed inference pipelines, validation/test KPIs, and track readiness matrix.
-- **Data Explorer & Anti-Leakage Audit**: Interactive H2 profiling, `clean_data()` step audit, stratified split verification, and 31-variable leakage timing matrix.
-- **Model Catalog, Compare & Tuning Lab**: Architecture specs, baseline-vs-tuned leaderboards, Bklit ROC/PR/calibration/parity/residual overlays, CV stability boxplots, and search-space trial landscapes.
-- **Predict, Batch Evaluate & Train Studio**: Single-booking prediction + What-If simulator, CSV/XLSX batch scoring & shift-aware evaluation, and custom-data model training/tuning persisted across sessions in `artifacts/user/`.
-- **Guest Segmentation, PCA/LDA & Artifacts**: K-Means & Agglomerative (Ward dendrogram) guest personas, 90% PCA scree & 1D LDA projections, bundle ZIP import/export, and background job history.
-
-See [`docs/MODEL_CONTRACT.md`](docs/MODEL_CONTRACT.md) for registering new models, [`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md) for the full CLI reference, and [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the live demonstration walkthrough.
-
 ### 3. Unified CLI Reference (`main.py`)
 
 ```bash
-python main.py list-models
-python main.py analyze
-python main.py train --task regression --model linear_regression --variants
-python main.py train --task classification --model gaussian_nb --var-smoothing 1e-5 --threshold 0.60
-python main.py tune  --task classification --model mlp_clf --method random --n-iter 12
-python main.py evaluate --task classification --model all --run-name all --split val
-python main.py cluster --algorithm kmeans --pca 0.90
-python main.py predict --task all
+python main.py                                                                    # Interactive guided menu
+python main.py list-models                                                        # List all registered models
+python main.py analyze                                                            # Run automated EDA suite
+python main.py train --task regression --model xgboost --mode tuned_preset        # Train regression model
+python main.py tune  --task regression --model xgboost --method optuna --n-iter 20
+python main.py tune  --task classification --model xgboost --method optuna --n-iter 20
+python main.py evaluate --task regression --model all --run-name all --split test
+python main.py evaluate --task classification --model all --run-name all --split test
+python main.py cluster --algorithm kmeans --mode tune --pca 0.90 --run-name tuned_pca90
+python main.py cluster --algorithm agglomerative --mode tune --pca 0.90
+python main.py predict --task all                                                 # Run deployed inference pipelines
 ```
 
-### 4. Exploratory Data Analysis (Direct Script)
-
-Run the automated EDA suite to generate summary statistics, distribution plots, and correlation matrices under `outputs/eda/`:
-
-```bash
-python src/eda/run_eda1.py
-```
-
-### 5. Data Ingestion & Splitting
-
-Clean raw bookings and generate stratified 70/15/15 partitions:
-
-```bash
-python -c "from src.data.loader import load_h2; from src.data.data_cleaning import clean_data; from src.data.data_split import split_data, save_splits; df, _ = clean_data(load_h2()); tr, va, te = split_data(df); save_splits(tr, va, te, 'data/preprocessed')"
-```
-
-### 6. Running Standalone Track Scripts
-
-```bash
-# Linear Regression variant ablation & test evaluation
-python src/regression/linear_regression/train.py --variants --run-name tuned
-python src/regression/linear_regression/train.py --base --run-name base
-python src/regression/linear_regression/test.py --run-name base
-
-# Classification standalone experiment scripts
-python src/classification/prepare_bayes_data.py
-python src/classification/gaussian_nb_baseline.py
-python src/classification/gaussian_nb_experiments.py
-python src/classification/final_gaussian_nb.py
-
-# Random Forest ADR experiment
-python -m src.regression.random_forest.experiment
-python -m src.regression.random_forest.experiment --final
-
-# K-Means clustering
-python -m src.clustering.k_means.learn --pca 0.90 --k 3
-```
-
-### 7. Running Tests
-
-Execute the full unit, integration, CLI, and headless Streamlit AppTest suite:
+### 4. Automated Test Suite
 
 ```bash
 python -m pytest -v
 ```
 
+*(Note: Per CSE382 §17, exclude `.joblib` files from the submitted ZIP archive while retaining them locally for the live demonstration walkthrough in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).)*
+
 ---
 
-## Current Experimental Results
+## Dataset Reference
 
-All metrics below match the saved `ArtifactStore` bundles and `outputs/experiments/results.csv`.
-
-### Regression: ADR Prediction Benchmark (Val $N = 7,848$, Test $N = 7,848$)
-
-| Model | Variant | Feature Space | Val RMSE | Val $R^2$ | Test MAE | Test RMSE | Test $R^2$ |
-|---|---|---|---|---|---|---|---|
-| **XGBoost Regressor** *(Deployed)* | `tuned` | `original` | **12.84** | **0.8937** | **7.16** | **13.17** | **0.8918** |
-| Random Forest Regressor | `rf_tuned` | `original` | 14.45 | 0.8654 | 8.01 | 14.75 | 0.8645 |
-| Random Forest Regressor | `rf_baseline` | `original` | 14.69 | 0.8608 | 8.10 | 15.02 | 0.8594 |
-| XGBoost Regressor | `baseline` | `original` | 14.77 | 0.8594 | 9.36 | 14.87 | 0.8622 |
-| Random Forest Regressor | `rf_tuned_pca90` | `pca` | 19.71 | 0.7495 | 12.49 | 20.09 | 0.7486 |
-| ElasticNet Regression | `tuned` | `original` | 20.16 | 0.7379 | 13.76 | 20.26 | 0.7442 |
-| Linear Regression (OLS) | `variant_selected` | `original` | 20.23 | 0.7361 | 13.84 | 20.42 | 0.7401 |
-| Linear Regression (OLS) | `baseline` | `original` | 20.83 | 0.7201 | 14.62 | 20.94 | 0.7269 |
-| ElasticNet Regression | `baseline` | `original` | 20.93 | 0.7175 | 14.48 | 21.13 | 0.7219 |
-
-### Classification: Cancellation Prediction Benchmark (Val $N = 7,991$, Test $N = 7,991$)
-
-| Model | Variant | Space | Thr | Val F1 | Val ROC-AUC | Test F1 | Test ROC-AUC | Test PR-AUC |
-|---|---|---|---|---|---|---|---|---|
-| **XGBoost Classifier** *(Deployed)* | `tuned` | `original` | 0.31 | **0.6103** | **0.7845** | **0.5935** | **0.7771** | **0.6208** |
-| Decision Tree | `tuned` | `original` | 0.50 | 0.5767 | 0.7399 | 0.5544 | 0.7194 | 0.5183 |
-| Neural Network (MLP) | `tuned` | `original` | 0.25 | 0.5714 | 0.7481 | 0.5611 | 0.7419 | 0.5787 |
-| Neural Network (MLP) | `tuned_pca90` | `pca` | 0.30 | 0.5707 | 0.7483 | — | — | — |
-| Neural Network (MLP) | `tuned_lda` | `lda` | 0.25 | 0.5520 | 0.7123 | — | — | — |
-| Gaussian Naive Bayes | `tuned` | `original` | 0.60 | 0.5326 | 0.6847 | 0.5155 | 0.6668 | 0.4520 |
-| Gaussian Naive Bayes | `calibrated` | `original` | 0.30 | 0.5326 | 0.6852 | 0.5148 | 0.6670 | 0.4553 |
-| Gaussian Naive Bayes | `baseline` | `original` | 0.50 | 0.5241 | 0.6754 | 0.5083 | 0.6613 | 0.4352 |
-| Decision Tree | `baseline` | `original` | 0.50 | 0.4740 | 0.6203 | 0.4620 | 0.6157 | 0.3834 |
-| XGBoost Classifier | `baseline` | `original` | 0.50 | 0.3884 | 0.7603 | 0.3810 | 0.7464 | 0.5821 |
-| Neural Network (MLP) | `baseline` | `original` | 0.50 | 0.3639 | 0.7464 | 0.3616 | 0.7397 | 0.5758 |
-
-### Clustering: Customer Segmentation Benchmark
-
-| Algorithm | Variant | Space | $k$ | Silhouette | Davies-Bouldin | Calinski-Harabasz |
-|---|---|---|---|---|---|---|
-| Agglomerative Hierarchical | `tuned_pca90` | `pca` (7 PCs) | 2 | **0.2261** | **1.7547** | 1,043.59 |
-| Agglomerative Hierarchical | `tuned_nopca` | `original` | 2 | 0.1924 | 2.1699 | 976.26 |
-| **K-Means** *(Deployed)* | `baseline_pca90` | `pca` (7 PCs) | 3 | **0.1802** | **1.7632** | **11,518.79** |
-| K-Means | `baseline_nopca` | `original` | 3 | 0.1594 | 1.9100 | 10,035.76 |
-| Agglomerative Hierarchical | `baseline_nopca` | `original` | 3 | 0.1449 | 2.0626 | 945.21 |
-| Agglomerative Hierarchical | `baseline_pca90` | `pca` (7 PCs) | 3 | 0.1247 | 1.9050 | 939.39 |
+Nuno António, Ana de Almeida, and Luís Nunes. *"Hotel booking demand datasets."* **Data in Brief**, Volume 22, 2019, pp. 41–49. https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/
