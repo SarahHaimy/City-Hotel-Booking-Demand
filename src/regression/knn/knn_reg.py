@@ -121,3 +121,40 @@ def build_knn_pipeline(
     return TransformedTargetRegressor(
         regressor=Pipeline(steps), func=func, inverse_func=inv, check_inverse=False
     )
+
+
+def main() -> None:
+    """Train a KNN variant via the shared training service and save it under artifacts/.
+
+    Usage (from project root):
+        python -m src.regression.knn.knn_reg [baseline|baseline_pca90|tuned|tuned_pca90]
+    """
+    import sys
+
+    from src.training.service import train_supervised_model
+
+    variant = sys.argv[1] if len(sys.argv) > 1 else "baseline"
+    pca = variant.endswith("pca90")
+    kwargs: dict[str, Any] = dict(
+        feature_space="pca" if pca else "original",
+        evaluate_test=True,
+        variant_override=variant,
+        run_name=variant,
+    )
+    if pca:
+        kwargs["pca_components"] = 0.90
+    if variant.startswith("tuned"):
+        kwargs.update(mode="tune", search_method="random", n_iter=15, cv_folds=5)
+    else:
+        kwargs["mode"] = "baseline"
+
+    print(f"Training KNN regressor variant '{variant}' ...")
+    bundle = train_supervised_model("regression", "knn_reg", **kwargs)
+    print(f"Saved: {bundle.bundle_dir}")
+    for f in sorted(bundle.bundle_dir.rglob("*")):
+        if f.is_file():
+            print(f"  - {f.relative_to(bundle.bundle_dir)}")
+
+
+if __name__ == "__main__":
+    main()

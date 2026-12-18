@@ -68,35 +68,35 @@
   "supports_predict_new": true,
   "metrics": {
     "val": {
-      "MAE": 13.820021888514448,
-      "MSE": 472.19720985782976,
-      "RMSE": 21.73009916815452,
-      "MedAE": 8.761186409776471,
-      "R2": 0.6954398927943657,
+      "MAE": 13.823390526748765,
+      "MSE": 472.5583026769262,
+      "RMSE": 21.738406166895636,
+      "MedAE": 8.751463965447087,
+      "R2": 0.6952069933502367,
       "n_rows": 7848
     },
     "cv": {
-      "RMSE_mean": 22.090558784051936,
-      "RMSE_std": 0.37148310726260275,
+      "RMSE_mean": 22.10052984305196,
+      "RMSE_std": 0.37597169286269166,
       "folds": 5
     },
     "test": {
-      "MAE": 13.690336738904408,
-      "MSE": 474.34582495360394,
-      "RMSE": 21.77948174208018,
-      "MedAE": 8.741869670056623,
-      "R2": 0.7044206374990406,
+      "MAE": 13.69198280347894,
+      "MSE": 474.5861379892797,
+      "RMSE": 21.78499800296708,
+      "MedAE": 8.76210962715831,
+      "R2": 0.7042708911111755,
       "n_rows": 7848
     }
   },
   "tuning_summary": null,
-  "train_time_s": 0.706,
+  "train_time_s": 0.4657,
   "n_train_rows": 36622,
   "n_features_out": 141,
   "sampling_info": null,
   "data_version": {
     "dataset_name": "H2 City Hotel (official splits)",
-    "split_dir": "data/preprocessed",
+    "split_dir": "data\\preprocessed",
     "sha256_train": "57717da4dff1dedf",
     "cleaning_flags": {
       "drop_zero_adr": true,
@@ -107,8 +107,8 @@
   "notes": "",
   "seed": 42,
   "sklearn_version": "1.9.1",
-  "python_version": "3.14.4",
-  "git_commit": "646b6cf",
-  "created_at": "2026-12-18T20:38:33.898780+00:00",
+  "python_version": "3.13.14",
+  "git_commit": "09f8279",
+  "created_at": "2026-12-18T23:02:54.258806+00:00",
   "schema_version": 1
 }

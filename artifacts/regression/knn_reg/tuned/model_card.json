@@ -128,7 +128,7 @@
       ]
     }
   },
-  "train_time_s": 96.3327,
+  "train_time_s": 115.8302,
   "n_train_rows": 36622,
   "n_features_out": 141,
   "sampling_info": null,
@@ -146,7 +146,7 @@
   "seed": 42,
   "sklearn_version": "1.9.1",
   "python_version": "3.13.14",
-  "git_commit": "92571b2",
-  "created_at": "2026-12-18T19:35:35.634528+00:00",
+  "git_commit": "09f8279",
+  "created_at": "2026-12-18T22:45:44.165380+00:00",
   "schema_version": 1
 }
