@@ -816,7 +816,7 @@ def build_official_artifacts(
         return False
 
     generate_sample_csvs()
-    total_steps = 11
+    total_steps = 13
     step = 0
 
     def bump(msg: str) -> None:
@@ -929,6 +929,28 @@ def build_official_artifacts(
             store=store,
         )
         built.append(c_cal.card.bundle_id)
+
+    bump("Decision Tree: baseline (unconstrained Gini CART, thr=0.50)")
+    if not _exists("classification/decision_tree/baseline"):
+        c_dt0 = train_supervised_model(
+            "classification", "decision_tree", mode="baseline", evaluate_test=True, store=store
+        )
+        built.append(c_dt0.card.bundle_id)
+
+    bump("Decision Tree: tuned (CV pruning search + validation threshold tuning)")
+    if not _exists("classification/decision_tree/tuned"):
+        c_dt1 = train_supervised_model(
+            "classification",
+            "decision_tree",
+            mode="tune",
+            search_method="random",
+            n_iter=16,
+            tune_threshold=True,
+            variant_override="tuned",
+            evaluate_test=True,
+            store=store,
+        )
+        built.append(c_dt1.card.bundle_id)
 
     # 2b. Classification (src/classification/xgboost_clf/): baseline (untuned defaults) + Optuna TPE tuned
     bump("XGBoost Classifier: baseline (untuned defaults, 13 CLF_FEATURES, thr=0.50)")
