@@ -13,25 +13,26 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
+# decision tree classifier and export rules
 from sklearn.tree import DecisionTreeClassifier, export_text
 
 from src.classification.bayes_preprocessing import (
     categorical_features,
     numerical_features,
-    prepare_bayes_features,
+    prepare_bayes_features, # importing same features
 )
 from src.config import SEED
 
 
 def _evaluate(name: str, y_true: pd.Series, y_proba: np.ndarray, threshold: float = 0.50) -> dict[str, float]:
-    y_pred = (y_proba >= threshold).astype(int)
+    y_pred = (y_proba >= threshold).astype(int) #probs to 0/1
     metrics = {
         "accuracy": float(accuracy_score(y_true, y_pred)),
         "precision": float(precision_score(y_true, y_pred, zero_division=0)),
         "recall": float(recall_score(y_true, y_pred, zero_division=0)),
         "f1": float(f1_score(y_true, y_pred, zero_division=0)),
         "roc_auc": float(roc_auc_score(y_true, y_proba)),
-        "brier": float(brier_score_loss(y_true, y_proba)),
+        "brier": float(brier_score_loss(y_true, y_proba)), #how acc pred scores the less the better
     }
     print(
         f"{name:34s} | Acc={metrics['accuracy']:.4f} | P={metrics['precision']:.4f} "

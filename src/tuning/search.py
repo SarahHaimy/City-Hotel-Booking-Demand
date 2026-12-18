@@ -250,6 +250,7 @@ def run_supervised_search(
         "best_params": clean_best,
         "search_space": {k: [str(x) if x is None else x for x in v] for k, v in space.items()},
     }
+    #best pipeline/ hyperparam/ combination results and summary for search
     return searcher.best_estimator_, clean_best, trials_df, summary
 
 
