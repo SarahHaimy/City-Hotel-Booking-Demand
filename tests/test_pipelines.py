@@ -47,15 +47,27 @@ def _synthetic_bookings(n: int = 160, seed: int = 42) -> pd.DataFrame:
 
 
 def test_registry_has_all_three_tracks():
-    assert [s.model_id for s in list_specs("regression")] == ["linear_regression", "elastic_net", "xgboost_reg"]
-    assert [s.model_id for s in list_specs("classification")] == ["gaussian_nb", "decision_tree", "xgboost_clf"]
+    assert [s.model_id for s in list_specs("regression")] == [
+        "linear_regression",
+        "elastic_net",
+        "xgboost_reg",
+        "random_forest_reg",
+    ]
+    assert [s.model_id for s in list_specs("classification")] == [
+        "gaussian_nb",
+        "decision_tree",
+        "xgboost_clf",
+        "mlp_clf",
+    ]
     assert [s.model_id for s in list_specs("clustering")] == ["kmeans"]
     assert get_spec("regression", "linear_regression").track_origin == "milestone_1"
     assert get_spec("regression", "elastic_net").track_origin == "milestone_2_suite"
     assert get_spec("regression", "xgboost_reg").track_origin == "milestone_2_suite"
+    assert get_spec("regression", "random_forest_reg").track_origin == "milestone_2_suite"
     assert get_spec("classification", "gaussian_nb").track_origin == "milestone_1"
     assert get_spec("classification", "decision_tree").track_origin == "milestone_2_suite"
     assert get_spec("classification", "xgboost_clf").track_origin == "milestone_2_suite"
+    assert get_spec("classification", "mlp_clf").track_origin == "milestone_2_suite"
     assert get_spec("clustering", "kmeans").track_origin == "milestone_1"
 
 

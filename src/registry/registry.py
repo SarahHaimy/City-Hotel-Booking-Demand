@@ -18,6 +18,7 @@ def ensure_all_registered() -> None:
         return
     # Import each track's models module so its ModelSpecs self-register.
     from src.classification import models as _clf  # noqa: F401
+    from src.classification import mlp as _mlp  # noqa: F401
     from src.clustering import models as _clu  # noqa: F401
     from src.regression import models as _reg  # noqa: F401
 
