@@ -5,7 +5,7 @@ An end-to-end, reproducible, zero-leakage machine learning system for the **City
 - **Course:** CSE382 — Introduction to Machine Learning (Faculty of Engineering, Ain Shams University — ICHEP)
 - **Submitted to:** Dr. Mahmoud Khalil · Eng. Ahmed Nezar
 - **GitHub Repository:** https://github.com/SarahHaimy/City-Hotel-Booking-Demand
-- **Submitted Commit SHA (`main`):** `92571b2` *(Milestone 2 Final Submission)*
+- **Submitted Commit SHA (`main`):** `646b6cf` *(Milestone 2 Final Submission)*
 - **Full Technical Report:** [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md) · [`docs/PROJECT_REPORT.pdf`](docs/PROJECT_REPORT.pdf)
 
 ---
@@ -14,12 +14,12 @@ An end-to-end, reproducible, zero-leakage machine learning system for the **City
 
 | Student Name | Student ID | GitHub Account | Primary Project Contributions |
 |---|---|---|---|
-| **Mohab Mohamed** | `24P0290` | `@M0habb` | Stateless data cleaning & stratified splitting (`src/data/`), K-Means (baseline + tuned multi-`k` sweep) & Agglomerative clustering (`src/clustering/`), unified CLI (`main.py`), 12-page Streamlit ML Studio (`app/`), `ModelSpec` registry, automated test suite, and `audit` integration |
-| **Giovanni Ayman** | `24P0226` | `@gioo007` | Data loader & automated EDA (`src/eda/`), Linear Regression (baseline + 480-variant search), ElasticNet (baseline + 90-grid), XGBoost Regressor & XGBoost Classifier (Stage 1 ablations + 50-trial Optuna TPE), and Milestone 1/2 branch integration |
-| **Sarah Haimy** | `24P0352` | `@SarahHaimy` | Repository initialization & modular architecture, feature engineering & audit pipelines, PCA integration, and Multilayer Perceptron (MLP) Classifier (`baseline`, `tuned`, `tuned_pca90`, `tuned_lda`, ROC & confusion diagnostics) |
-| **Sama Wael Elhady** | `24P0339` | `@samaelhady` | Decision Tree Classifier (CART baseline & cost-complexity pruned tuning in `src/classification/`) and Gaussian Mixture Model (GMM) behavioral clustering analysis |
-| **Jana Hisham** | `24P0297` | `@jana-hisham` | Classification-specific cohort cleaning & splitting (`data/bayes/`), Gaussian Naive Bayes feature pipeline, baseline training, hyperparameter tuning, calibration, and PCA/LDA validation experiments |
-| **Jana Khaled** | `24P0295` | `@janakhaledd` | Gaussian Naive Bayes evaluation diagnostics and Random Forest Regressor (`rf_baseline`, `rf_tuned`, `rf_tuned_pca90` with 3-fold CV & full test evaluation) |
+| **Mohab Mohamed** | `24P0290` | `@M0habb` | Stateless data cleaning & stratified splitting (`src/data/`), K-Means (baseline + tuned multi-`k` sweep) & Agglomerative clustering (`src/clustering/`, with Sarah), unified CLI (`main.py`), 12-page Streamlit ML Studio (`app/`), `ModelSpec` registry, automated test suite, and `audit` integration |
+| **Giovanni Ayman** | `24P0226` | `@gioo007` | Data loader & automated EDA (`src/eda/`), Linear Regression (baseline + 480-variant search, with Sama), ElasticNet (baseline + 90-grid), XGBoost Regressor & XGBoost Classifier (Stage 1 ablations + 50-trial Optuna TPE), and Milestone 1/2 branch integration |
+| **Sarah Haimy** | `24P0352` | `@SarahHaimy` | Repository initialization & modular architecture, feature engineering & audit pipelines, PCA integration, MLP Neural Network Classifier (`baseline`, `tuned`, `tuned_pca90`, `tuned_lda`, ROC & confusion diagnostics), KNN Regressor (`src/regression/knn/`, baseline/tuned/PCA90), and K-Means & Agglomerative clustering (with Mohab) |
+| **Sama Wael Elhady** | `24P0339` | `@samaelhady` | Linear Regression (with Giovanni) and Decision Tree Classifier (CART baseline & cost-complexity pruned tuning in `src/classification/`) |
+| **Jana Hisham** | `24P0297` | `@jana-hisham` | Classification-specific cohort cleaning & splitting (`data/bayes/`), Gaussian Naive Bayes (feature pipeline, baseline, tuning, calibration, PCA/LDA, with Jana Khaled), Random Forest Regressor (with Jana Khaled), and Gaussian Mixture Model (GMM) behavioral clustering (with Jana Khaled) |
+| **Jana Khaled** | `24P0295` | `@janakhaledd` | Gaussian Naive Bayes (with Jana Hisham), Random Forest Regressor (`rf_baseline`, `rf_tuned`, `rf_tuned_pca90` with 3-fold CV & full test evaluation, with Jana Hisham), and Gaussian Mixture Model (GMM) behavioral clustering (with Jana Hisham) |
 
 ---
 
@@ -32,7 +32,7 @@ An end-to-end, reproducible, zero-leakage machine learning system for the **City
 | Data & Numerics | `pandas` (`3.1.0`), `numpy` (`2.5.4`), `scipy` (`1.18.1`) |
 | Serialization & Config | `joblib` (`1.6.0`), `PyYAML` (`6.0.4`) |
 | Interactive GUI & Charts | `streamlit` (`1.67.0`), `plotly` (`7.2.0`), `matplotlib` (`3.11.2`), `seaborn` (`0.13.2`) |
-| Automated QA | `pytest` (`7.4.2`) — 68 tests across data, pipelines, CLI, and all 12 GUI pages |
+| Automated QA | `pytest` (`7.4.2`) — 95 tests across data, pipelines, CLI, KNN, MLP, Agglomerative, and all 12 GUI pages |
 | Architecture Pattern | Picklable `Pipeline` / `ColumnTransformer` + central `ModelSpec` registry with zero leakage |
 
 ---
@@ -47,7 +47,7 @@ An end-to-end, reproducible, zero-leakage machine learning system for the **City
 - **Strict Booking-Creation Leakage Guards (`src/data/schema.py`):** Runtime assertions prohibit direct outcomes (`ReservationStatus`, `ReservationStatusDate`, `IsCanceled`), post-booking mutations (`AssignedRoomType`, `BookingChanges`, `DaysInWaitingList`), and indirect outcome proxies (`DepositType` in classification/clustering — `"Non Refund"` has `>99%` cancellation due to post-hoc fee coding).
 
 ### 2. Task A — ADR Regression (`TARGET = "ADR"`, Paying Bookings `ADR > 0`)
-*4 implemented model families: Linear Regression (OLS), ElasticNet (L1+L2), Random Forest Regressor, and XGBoost Regressor (Deployed).*
+*5 implemented model families: Linear Regression (OLS), ElasticNet (L1+L2), K-Nearest Neighbors (KNN), Random Forest Regressor, and XGBoost Regressor (Deployed).*
 
 | Model Family | Variant | Features / Space | 5-Fold CV RMSE | Val RMSE | Val R² | Test MAE | Test MedAE | Test RMSE | Test R² |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -55,6 +55,10 @@ An end-to-end, reproducible, zero-leakage machine learning system for the **City
 | **Linear Regression (OLS)** | Variant Selected (`log1p, amf=10`, 480-grid) | Original (141) | €20.40 ± 0.32 | €20.23 | 0.7361 | €13.84 | €10.09 | €20.42 | 0.7401 |
 | **ElasticNet (L1+L2)** | Baseline (`alpha=1e-3, l1=0.5`) | Original (141) | €21.00 ± 0.26 | €20.93 | 0.7175 | €14.48 | €10.74 | €21.13 | 0.7219 |
 | **ElasticNet (L1+L2)** | Tuned (`alpha=2e-5, l1=0.05, amf=1`) | Original (260; 240 active) | €20.31 ± 0.27 | €20.16 | 0.7379 | €13.76 | €10.03 | €20.26 | 0.7442 |
+| **KNN Regressor** | Baseline (`k=5, uniform, euclidean`) | Original (141) | €22.09 ± 0.37 | €21.73 | 0.6954 | €13.69 | €8.74 | €21.78 | 0.7044 |
+| **KNN Regressor** | Tuned (`k=9, distance, manhattan`) | Original (141) | €20.54 ± 0.41 | €20.19 | 0.7370 | €12.10 | €7.19 | €20.20 | 0.7457 |
+| **KNN Regressor** | Baseline + PCA (90.12% var) | PCA (23 PCs) | €25.22 ± 0.46 | €25.23 | 0.5895 | €16.42 | €10.77 | €25.31 | 0.6007 |
+| **KNN Regressor** | Tuned + PCA (90.12% var) | PCA (23 PCs) | €23.08 ± 0.53 | €22.75 | 0.6662 | €14.08 | €8.71 | €23.09 | 0.6678 |
 | **Random Forest** | Baseline (`100 trees`, no `DepositType`) | Original (96) | €16.00 ± 0.13* | €14.69 | 0.8608 | €8.10 | €4.22 | €15.02 | 0.8594 |
 | **Random Forest** | Tuned (`200 trees, max_features=0.7`) | Original (96) | €15.64 ± 0.14* | €14.45 | 0.8654 | €8.01 | €4.24 | €14.75 | 0.8645 |
 | **Random Forest** | Tuned + PCA (90.27% var) | PCA (23 PCs) | €20.60 ± 0.20* | €19.71 | 0.7495 | €12.49 | €7.93 | €20.09 | 0.7486 |

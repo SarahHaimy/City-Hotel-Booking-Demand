@@ -843,7 +843,7 @@ def build_official_artifacts(
         return False
 
     generate_sample_csvs()
-    total_steps = 7 if core_only else 26
+    total_steps = 7 if core_only else 30
     step = 0
 
     def bump(msg: str) -> None:
@@ -1003,6 +1003,96 @@ def build_official_artifacts(
                 store=store,
             )
             built.append(b_rf2.card.bundle_id)
+
+        # 1e. Regression (src/regression/knn/): baseline + baseline_pca90 + tuned + tuned_pca90
+        bump("KNN Regressor: baseline (k=5, uniform, euclidean, log1p ADR)")
+        if not _exists("regression/knn_reg/baseline"):
+            b_knn0 = train_supervised_model(
+                "regression",
+                "knn_reg",
+                mode="baseline",
+                feature_space="original",
+                evaluate_test=True,
+                variant_override="baseline",
+                run_name="baseline",
+                store=store,
+            )
+            built.append(b_knn0.card.bundle_id)
+
+        bump("KNN Regressor: baseline_pca90 (k=5, uniform, euclidean, PCA 90%)")
+        if not _exists("regression/knn_reg/baseline_pca90"):
+            b_knn0_pca = train_supervised_model(
+                "regression",
+                "knn_reg",
+                mode="baseline",
+                feature_space="pca",
+                pca_components=0.90,
+                evaluate_test=True,
+                variant_override="baseline_pca90",
+                run_name="baseline_pca90",
+                store=store,
+            )
+            built.append(b_knn0_pca.card.bundle_id)
+
+        bump("KNN Regressor: tuned (k=9, distance, manhattan, 15-cand 5-fold CV)")
+        if not _exists("regression/knn_reg/tuned"):
+            if run_grid_search:
+                b_knn1 = train_supervised_model(
+                    "regression",
+                    "knn_reg",
+                    mode="tune",
+                    search_method="random",
+                    n_iter=15,
+                    cv_folds=5,
+                    feature_space="original",
+                    evaluate_test=True,
+                    variant_override="tuned",
+                    run_name="tuned",
+                    store=store,
+                )
+            else:
+                b_knn1 = train_supervised_model(
+                    "regression",
+                    "knn_reg",
+                    mode="tuned_preset",
+                    feature_space="original",
+                    evaluate_test=True,
+                    variant_override="tuned",
+                    run_name="tuned",
+                    store=store,
+                )
+            built.append(b_knn1.card.bundle_id)
+
+        bump("KNN Regressor: tuned_pca90 (k=9, distance, manhattan, PCA 90%)")
+        if not _exists("regression/knn_reg/tuned_pca90"):
+            if run_grid_search:
+                b_knn1_pca = train_supervised_model(
+                    "regression",
+                    "knn_reg",
+                    mode="tune",
+                    search_method="random",
+                    n_iter=15,
+                    cv_folds=5,
+                    feature_space="pca",
+                    pca_components=0.90,
+                    evaluate_test=True,
+                    variant_override="tuned_pca90",
+                    run_name="tuned_pca90",
+                    store=store,
+                )
+            else:
+                b_knn1_pca = train_supervised_model(
+                    "regression",
+                    "knn_reg",
+                    mode="tuned_preset",
+                    feature_space="pca",
+                    pca_components=0.90,
+                    evaluate_test=True,
+                    variant_override="tuned_pca90",
+                    run_name="tuned_pca90",
+                    store=store,
+                )
+            built.append(b_knn1_pca.card.bundle_id)
 
     # 2. Classification (src/classification/): baseline + tuned (var_smoothing=1e-5, thr=0.60) + calibrated
     bump("Gaussian Naive Bayes: baseline (var_smoothing=1e-9, thr=0.50)")

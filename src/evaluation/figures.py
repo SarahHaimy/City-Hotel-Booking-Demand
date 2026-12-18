@@ -40,6 +40,7 @@ FAMILY_COLORS: dict[str, str] = {
     "tree": SERIES["clay"],
     "bayes": SERIES["smoke"],
     "neighbors": SERIES["deep_sage"],
+    "instance": SERIES["deep_sage"],
     "svm": SERIES["plum"],
     "neural_net": SERIES["clay"],
     "centroid": SERIES["slate"],
