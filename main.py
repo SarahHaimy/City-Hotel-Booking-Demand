@@ -59,7 +59,8 @@ MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("regression", "ols"): "linear_regression",
     ("classification", "random_forest"): "random_forest_clf",
     ("classification", "rf"): "random_forest_clf",
-    ("classification", "xgboost"): "hist_gb_clf",
+    ("classification", "xgboost"): "xgboost_clf",
+    ("classification", "xgb"): "xgboost_clf",
     ("classification", "gradient_boosting"): "hist_gb_clf",
     ("classification", "decision_tree"): "decision_tree_clf",
     ("classification", "knn"): "knn_clf",
@@ -154,7 +155,7 @@ def cmd_train(args: argparse.Namespace) -> int:
         eff_mode = "custom"
         custom_params = winning_params
         splits_arg = (tr_v, va_v, te_v)
-    elif mid == "gaussian_nb" and any(
+    elif mid in ("gaussian_nb", "xgboost_clf") and any(
         provided_opts[k] not in (None, False) for k in ("calibrate", "var_smoothing", "threshold")
     ):
         base_p = dict(spec.tuned_params if args.mode == "tuned_preset" else spec.baseline_params)
@@ -386,9 +387,9 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--variants", action="store_true", default=False, help="[linear_regression] Run 5-stage ablation variant tests and fit winning config")
     tr.add_argument("--with-optional", action="store_true", default=False, help="[linear_regression] Include Test 6 (night features) with --variants")
     tr.add_argument("--tol", type=float, default=None, help="[linear_regression] Relative RMSE tolerance for --variants (default 0.005)")
-    tr.add_argument("--calibrate", action="store_true", default=False, help="[gaussian_nb] Wrap GaussianNB in 5-fold Sigmoid calibration")
+    tr.add_argument("--calibrate", action="store_true", default=False, help="[gaussian_nb, xgboost_clf] Wrap classifier in 5-fold Sigmoid calibration")
     tr.add_argument("--var-smoothing", type=float, default=None, help="[gaussian_nb] Override var_smoothing")
-    tr.add_argument("--threshold", type=float, default=None, help="[gaussian_nb] Override decision threshold")
+    tr.add_argument("--threshold", type=float, default=None, help="[gaussian_nb, xgboost_clf] Override decision threshold")
     tr.set_defaults(func=cmd_train)
 
     tu = sub.add_parser("tune", help="Run CV hyperparameter optimization for a supervised model")

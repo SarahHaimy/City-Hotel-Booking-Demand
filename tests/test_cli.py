@@ -246,3 +246,41 @@ def test_cli_xgboost_alias_and_optuna_tune(tmp_path: Path, monkeypatch: pytest.M
     assert bundles[0].card.tuning_summary["method"] == "optuna"
     trials = bundles[0].read_csv("tuning_results.csv")
     assert trials is not None and len(trials) == 3
+
+
+def test_cli_xgboost_clf_alias_and_optuna_tune(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import src.training.service as svc_mod
+    from src.training.service import prepare_user_splits
+
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    monkeypatch.setattr(cli_mod, "get_store", lambda: store)
+
+    csv_path = _synthetic_csv(tmp_path, n=160)
+    tr, va, te, _ = prepare_user_splits(pd.read_csv(csv_path), task="classification", apply_cleaning=False)
+    monkeypatch.setattr(svc_mod, "ensure_task_splits", lambda _task: (tr, va, te))
+
+    xgb_clf_spec = get_spec("classification", "xgboost_clf")
+    opts = validate_model_options(xgb_clf_spec, {"calibrate": True, "threshold": 0.35})
+    assert opts["calibrate"] is True and opts["threshold"] == 0.35
+
+    monkeypatch.setattr(
+        xgb_clf_spec,
+        "search_space",
+        {
+            "classifier__max_depth": [3, 5],
+            "classifier__n_estimators": [20, 30],
+        },
+    )
+
+    rc = cli_mod.main([
+        "tune", "--task", "classification", "--model", "xgboost",
+        "--method", "optuna", "--cv", "3", "--n-iter", "3",
+        "--run-name", "xgb_clf_optuna_cli",
+    ])
+    assert rc == 0
+    bundles = store.list_bundles(task="classification", model_id="xgboost_clf")
+    assert len(bundles) == 1
+    assert bundles[0].card.variant == "xgb_clf_optuna_cli"
+    assert bundles[0].card.tuning_summary["method"] == "optuna"
+    trials = bundles[0].read_csv("tuning_results.csv")
+    assert trials is not None and len(trials) == 3

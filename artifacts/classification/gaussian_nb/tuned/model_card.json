@@ -8,7 +8,7 @@
   "source": "project",
   "run_name": "Gaussian Naive Bayes (tuned)",
   "track_origin": "milestone_1",
-  "is_deployed": true,
+  "is_deployed": false,
   "selection_criterion": "Highest val F1",
   "params": {
     "var_smoothing": 1e-05,

@@ -816,7 +816,7 @@ def build_official_artifacts(
         return False
 
     generate_sample_csvs()
-    total_steps = 9
+    total_steps = 11
     step = 0
 
     def bump(msg: str) -> None:
@@ -930,6 +930,53 @@ def build_official_artifacts(
         )
         built.append(c_cal.card.bundle_id)
 
+    # 2b. Classification (src/classification/xgboost_clf/): baseline (untuned defaults) + Optuna TPE tuned
+    bump("XGBoost Classifier: baseline (untuned defaults, 13 CLF_FEATURES, thr=0.50)")
+    if not _exists("classification/xgboost_clf/baseline"):
+        c_xgb0 = train_supervised_model(
+            "classification", "xgboost_clf", mode="baseline", evaluate_test=True, store=store
+        )
+        built.append(c_xgb0.card.bundle_id)
+
+    bump("XGBoost Classifier: tuned (Stage 1 gnb_exact+Agent OHE, Stage 2 Optuna TPE)")
+    if not _exists("classification/xgboost_clf/tuned"):
+        xgb_clf_spec = get_spec("classification", "xgboost_clf")
+        xgb_clf_trials_df: pd.DataFrame | None = None
+        xgb_clf_tuning_sum: dict[str, Any] | None = None
+        xgb_clf_out_dir = cfg_path("outputs") / "classification" / "xgboost_clf"
+        clf_stage2_csv = xgb_clf_out_dir / "stage2_tuning_results.csv"
+        if clf_stage2_csv.exists():
+            raw_trials = pd.read_csv(clf_stage2_csv)
+            p_cols = [c for c in raw_trials.columns if c.startswith("param_")]
+            xgb_clf_trials_df = raw_trials[p_cols].copy()
+            if "best_n_estimators" in raw_trials.columns:
+                xgb_clf_trials_df["param_n_estimators"] = raw_trials["best_n_estimators"]
+            xgb_clf_trials_df["mean_test_score"] = raw_trials["oof_f1"].astype(float)
+            xgb_clf_trials_df["std_test_score"] = raw_trials.get("cv_f1_050_std", 0.0)
+            xgb_clf_trials_df["mean_fit_time"] = raw_trials.get("duration_s", 0.0)
+            xgb_clf_trials_df["rank_test_score"] = raw_trials["rank"].astype(int)
+            xgb_clf_tuning_sum = {
+                "method": "optuna",
+                "scoring": xgb_clf_spec.default_scoring,
+                "cv_folds": 5,
+                "n_candidates": int(len(xgb_clf_trials_df)),
+                "best_cv_score": float(xgb_clf_trials_df["mean_test_score"].max()),
+                "best_params": dict(xgb_clf_spec.tuned_params),
+                "search_space": xgb_clf_spec.search_space,
+            }
+        c_xgb1 = train_supervised_model(
+            "classification",
+            "xgboost_clf",
+            mode="tuned_preset",
+            tune_threshold=True,
+            variant_override="tuned",
+            evaluate_test=True,
+            store=store,
+            tuning_results_override=xgb_clf_trials_df,
+            tuning_summary_override=xgb_clf_tuning_sum,
+        )
+        built.append(c_xgb1.card.bundle_id)
+
     # 3. Clustering (src/clustering/k_means/learn.py): baseline_nopca + baseline_pca90 (k=3)
     bump("K-Means Clustering: baseline_nopca (k=3, --pca none)")
     if not _exists("clustering/kmeans/baseline_nopca"):
@@ -953,7 +1000,7 @@ def build_official_artifacts(
     # Set the canonical repo-selected variant per task as deployed
     deployed_targets = {
         "regression": "regression/xgboost_reg/tuned",
-        "classification": "classification/gaussian_nb/tuned",
+        "classification": "classification/xgboost_clf/tuned",
         "clustering": "clustering/kmeans/baseline_pca90",
     }
     for task_name, bid in deployed_targets.items():

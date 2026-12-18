@@ -1,0 +1,194 @@
+{
+  "bundle_id": "classification/xgboost_clf/tuned",
+  "model_id": "xgboost_clf",
+  "task": "classification",
+  "variant": "tuned",
+  "display_name": "XGBoost Classifier",
+  "family": "boosting",
+  "source": "project",
+  "run_name": "XGBoost Classifier (tuned)",
+  "track_origin": "milestone_2_suite",
+  "is_deployed": true,
+  "selection_criterion": "Highest val F1",
+  "params": {
+    "feature_set": "gnb_exact",
+    "cat_encoding": "ohe",
+    "include_agent": true,
+    "include_channel": false,
+    "include_day_of_month": false,
+    "n_estimators": 825,
+    "learning_rate": 0.01836,
+    "max_depth": 9,
+    "min_child_weight": 1.93802,
+    "gamma": 0.89083,
+    "subsample": 0.86432,
+    "colsample_bytree": 0.62678,
+    "reg_alpha": 1.759e-06,
+    "reg_lambda": 0.1595,
+    "scale_pos_weight": 1.0,
+    "calibrate": false,
+    "threshold": 0.31
+  },
+  "feature_space": "original",
+  "pca_info": {
+    "requested_components": null
+  },
+  "inputs": [
+    "LeadTime",
+    "ArrivalDateMonth",
+    "StaysInWeekNights",
+    "StaysInWeekendNights",
+    "Adults",
+    "Children",
+    "ReservedRoomType",
+    "Meal",
+    "MarketSegment",
+    "IsRepeatedGuest",
+    "PreviousCancellations",
+    "PreviousBookingsNotCanceled",
+    "CustomerType",
+    "Agent"
+  ],
+  "forbidden_checked": [
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate",
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "DepositType"
+  ],
+  "preprocessing_steps": [
+    "engineer",
+    "preprocess",
+    "classifier"
+  ],
+  "target": "IsCanceled",
+  "threshold": 0.3,
+  "supports_proba": true,
+  "supports_predict_new": true,
+  "metrics": {
+    "val": {
+      "Accuracy": 0.699036415967964,
+      "Precision": 0.5,
+      "Recall": 0.7841995841995842,
+      "F1": 0.6106524202687389,
+      "threshold": 0.3,
+      "TN": 3700,
+      "FP": 1886,
+      "FN": 519,
+      "TP": 1886,
+      "n_rows": 7991,
+      "ROC_AUC": 0.7845089408999185,
+      "PR_AUC": 0.6145445561317208,
+      "Brier": 0.16361707822442598
+    },
+    "cv": {
+      "F1_mean": 0.431884326188131,
+      "F1_std": 0.0034711377599037346,
+      "folds": 5
+    },
+    "test": {
+      "Accuracy": 0.68714804154674,
+      "Precision": 0.4874769311890324,
+      "Recall": 0.7688149688149688,
+      "F1": 0.5966440787350759,
+      "threshold": 0.3,
+      "TN": 3642,
+      "FP": 1944,
+      "FN": 556,
+      "TP": 1849,
+      "n_rows": 7991,
+      "ROC_AUC": 0.7770901861127424,
+      "PR_AUC": 0.6207581118296521,
+      "Brier": 0.16476889728209862
+    }
+  },
+  "tuning_summary": {
+    "method": "optuna",
+    "scoring": "f1",
+    "cv_folds": 5,
+    "n_candidates": 50,
+    "best_cv_score": 0.6015675805181915,
+    "best_params": {
+      "feature_set": "gnb_exact",
+      "cat_encoding": "ohe",
+      "include_agent": true,
+      "include_channel": false,
+      "include_day_of_month": false,
+      "n_estimators": 825,
+      "learning_rate": 0.01836,
+      "max_depth": 9,
+      "min_child_weight": 1.93802,
+      "gamma": 0.89083,
+      "subsample": 0.86432,
+      "colsample_bytree": 0.62678,
+      "reg_alpha": 1.759e-06,
+      "reg_lambda": 0.1595,
+      "scale_pos_weight": 1.0,
+      "calibrate": false,
+      "threshold": 0.31
+    },
+    "search_space": {
+      "classifier__n_estimators": [
+        200,
+        400,
+        650,
+        825
+      ],
+      "classifier__learning_rate": [
+        0.02,
+        0.05,
+        0.1
+      ],
+      "classifier__max_depth": [
+        4,
+        6,
+        8,
+        9
+      ],
+      "classifier__min_child_weight": [
+        1.0,
+        2.0,
+        5.0,
+        10.0
+      ],
+      "classifier__subsample": [
+        0.75,
+        0.85,
+        1.0
+      ],
+      "classifier__colsample_bytree": [
+        0.6,
+        0.8,
+        1.0
+      ],
+      "classifier__gamma": [
+        0.0,
+        0.5,
+        1.0
+      ]
+    }
+  },
+  "train_time_s": 4.2073,
+  "n_train_rows": 37289,
+  "n_features_out": 127,
+  "sampling_info": null,
+  "data_version": {
+    "dataset_name": "H2 City Hotel (official splits)",
+    "split_dir": "data\\bayes",
+    "sha256_train": "9e7cbc56f0291737",
+    "cleaning_flags": {
+      "drop_zero_adr": false,
+      "drop_company": true,
+      "keep_zero_nights": true
+    }
+  },
+  "notes": "",
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.13.5",
+  "git_commit": "26bc7ea",
+  "created_at": "2026-12-17T22:42:58.219263+00:00",
+  "schema_version": 1
+}
