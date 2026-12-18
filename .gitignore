@@ -19,3 +19,6 @@ app/frontend_src/node_modules/
 skills-lock.json
 .agents/
 brag-output/
+artifacts/regression/random_forest_reg/rf_baseline/pipeline.joblib
+artifacts/regression/random_forest_reg/rf_tuned/pipeline.joblib
+artifacts/regression/random_forest_reg/rf_tuned_pca90/pipeline.joblib
