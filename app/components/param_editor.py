@@ -1,6 +1,7 @@
 """Dynamic hyperparameter widgets and search-space editors generated from ModelSpec."""
 from __future__ import annotations
 
+import ast
 from typing import Any
 
 import streamlit as st
@@ -69,32 +70,103 @@ def render_param_editor(
     return values
 
 
+def format_search_space_values(default_list: list[Any]) -> str:
+    """Format search-space candidate values (`;` for tuple/list grids, `,` for scalars)."""
+    has_seq = any(isinstance(v, (tuple, list)) for v in default_list)
+    if has_seq:
+        return "; ".join("None" if v is None else repr(v) for v in default_list)
+    return ", ".join("None" if v is None else str(v) for v in default_list)
+
+
+def _split_top_level_commas(raw: str) -> list[str]:
+    """Split on commas outside parentheses/brackets."""
+    parts: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    for ch in raw:
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+        if ch == "," and depth == 0:
+            parts.append("".join(buf))
+            buf.clear()
+        else:
+            buf.append(ch)
+    parts.append("".join(buf))
+    return parts
+
+
+def parse_search_space_values(raw: str, default_list: list[Any]) -> list[Any]:
+    """Parse user-entered candidate values into typed Python objects."""
+    has_seq = any(isinstance(v, (tuple, list)) for v in default_list)
+    expect_tuple = any(isinstance(x, tuple) for x in default_list)
+    parsed: list[Any] = []
+
+    if has_seq or ";" in raw:
+        tokens = raw.split(";") if ";" in raw else _split_top_level_commas(raw)
+        for tok in tokens:
+            t = tok.strip()
+            if not t:
+                continue
+            if t.lower() == "none":
+                parsed.append(None)
+                continue
+            try:
+                val = ast.literal_eval(t)
+                if isinstance(val, int) and not isinstance(val, bool) and expect_tuple:
+                    parsed.append((val,))
+                elif isinstance(val, list):
+                    parsed.append(tuple(val))
+                else:
+                    parsed.append(val)
+            except (ValueError, SyntaxError):
+                if "-" in t:
+                    parts = [p.strip() for p in t.split("-") if p.strip()]
+                    try:
+                        parsed.append(tuple(int(p) for p in parts))
+                        continue
+                    except ValueError:
+                        pass
+                parsed.append(t)
+        return parsed
+
+    for tok in raw.split(","):
+        t = tok.strip()
+        if not t:
+            continue
+        low = t.lower()
+        if low == "none":
+            parsed.append(None)
+        elif low in ("true", "false"):
+            parsed.append(low == "true")
+        else:
+            try:
+                if "." not in t and "e" not in low:
+                    parsed.append(int(t))
+                else:
+                    parsed.append(float(t))
+            except ValueError:
+                parsed.append(t)
+    return parsed
+
+
 def render_search_space_editor(spec: ModelSpec, key_prefix: str = "sse") -> dict[str, list[Any]]:
-    """Display and optionally customize comma-separated candidate grids for hyperparameter tuning."""
+    """Display and optionally customize candidate grids for hyperparameter tuning."""
     edited: dict[str, list[Any]] = {}
-    st.caption("Edit comma-separated candidate values per parameter (use `None` for unbounded depth/weight):")
+    st.caption(
+        "Edit comma-separated candidate values per parameter "
+        "(use `;` between tuple entries e.g. `(64,); (128, 64)`, and `None` for unbounded depth/weight):"
+    )
     cols = st.columns(min(2, max(1, len(spec.search_space))))
     for idx, (param_key, default_list) in enumerate(spec.search_space.items()):
-        default_str = ", ".join("None" if v is None else str(v) for v in default_list)
+        default_str = format_search_space_values(default_list)
         with cols[idx % len(cols)]:
             raw = st.text_input(
                 f"`{param_key}`",
                 value=default_str,
                 key=f"{key_prefix}_{spec.task}_{spec.model_id}_{param_key}",
             )
-            parsed: list[Any] = []
-            for tok in raw.split(","):
-                t = tok.strip()
-                if not t:
-                    continue
-                if t.lower() == "none":
-                    parsed.append(None)
-                elif t.lower() in ("true", "false"):
-                    parsed.append(t.lower() == "true")
-                else:
-                    try:
-                        parsed.append(int(t) if t.isdigit() else float(t))
-                    except ValueError:
-                        parsed.append(t)
+            parsed = parse_search_space_values(raw, default_list)
             edited[param_key] = parsed or list(default_list)
     return edited

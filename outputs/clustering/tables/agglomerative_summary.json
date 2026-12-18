@@ -1,0 +1,31 @@
+{
+  "sample_rows": 6000,
+  "full_rows": 52318,
+  "pca_components": 0.9,
+  "best_balanced_params": {
+    "n_clusters": 2,
+    "linkage": "ward",
+    "metric": "euclidean"
+  },
+  "best_balanced_silhouette": 0.2261,
+  "stability_silhouette_mean": 0.1748,
+  "stability_silhouette_std": 0.0294,
+  "personas": [
+    {
+      "cluster": 0,
+      "title": "Long-Lead \u00b7 Standard-Rate \u00b7 Family / Leisure Party",
+      "size": 4933,
+      "size_pct": 82.2,
+      "posthoc_cancel_rate": 0.324,
+      "summary": "82.2% of bookings \u2014 avg lead time 86 days, 3.4 nights, 2.26 guests, \u20ac116/night ADR, 0.77 special requests (primary channel: Online TA)."
+    },
+    {
+      "cluster": 1,
+      "title": "Mid-Lead \u00b7 Budget-Conscious \u00b7 Short-Stay Business / Repeat",
+      "size": 1067,
+      "size_pct": 17.8,
+      "posthoc_cancel_rate": 0.245,
+      "summary": "17.8% of bookings \u2014 avg lead time 52 days, 2.5 nights, 1.02 guests, \u20ac96/night ADR, 0.43 special requests (primary channel: Online TA)."
+    }
+  ]
+}

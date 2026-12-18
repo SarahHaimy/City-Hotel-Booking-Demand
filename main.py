@@ -36,6 +36,7 @@ from src.data.schema import BOOKING_PRESETS  # noqa: E402
 from src.data.validation import ensure_task_splits, load_uploaded_table  # noqa: E402
 from src.evaluation.metrics import TASK_METRICS  # noqa: E402
 from src.inference.predict import predict_batch_dataframe, predict_single_booking  # noqa: E402
+from src.regression.elasticNet.elastic_net import ElasticNetConfig  # noqa: E402
 from src.regression.models import run_linear_regression_variants  # noqa: E402
 from src.registry.artifacts import get_store  # noqa: E402
 from src.registry.registry import get_spec, list_specs  # noqa: E402
@@ -50,17 +51,23 @@ from src.training.service import (  # noqa: E402
 MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("regression", "random_forest"): "random_forest_reg",
     ("regression", "rf"): "random_forest_reg",
-    ("regression", "xgboost"): "hist_gb_reg",
+    ("regression", "xgboost"): "xgboost_reg",
+    ("regression", "xgb"): "xgboost_reg",
     ("regression", "gradient_boosting"): "hist_gb_reg",
     ("regression", "decision_tree"): "decision_tree_reg",
     ("regression", "knn"): "knn_reg",
     ("regression", "mlp"): "mlp_reg",
     ("regression", "ols"): "linear_regression",
+    ("regression", "elasticnet"): "elastic_net",
+    ("regression", "elastic-net"): "elastic_net",
+    ("regression", "enet"): "elastic_net",
     ("classification", "random_forest"): "random_forest_clf",
     ("classification", "rf"): "random_forest_clf",
-    ("classification", "xgboost"): "hist_gb_clf",
+    ("classification", "xgboost"): "xgboost_clf",
+    ("classification", "xgb"): "xgboost_clf",
     ("classification", "gradient_boosting"): "hist_gb_clf",
-    ("classification", "decision_tree"): "decision_tree_clf",
+    ("classification", "decision_tree_clf"): "decision_tree",
+    ("classification", "dt"): "decision_tree",
     ("classification", "knn"): "knn_clf",
     ("classification", "svm"): "rbf_svm",
     ("classification", "mlp"): "mlp_clf",
@@ -112,9 +119,17 @@ def cmd_train(args: argparse.Namespace) -> int:
         "variants": getattr(args, "variants", False),
         "with_optional": getattr(args, "with_optional", False),
         "tol": getattr(args, "tol", None),
+        "alpha": getattr(args, "alpha", None),
+        "l1_ratio": getattr(args, "l1_ratio", None),
+        "agent_min_freq": getattr(args, "agent_min_freq", None),
         "calibrate": getattr(args, "calibrate", False),
         "var_smoothing": getattr(args, "var_smoothing", None),
         "threshold": getattr(args, "threshold", None),
+        "criterion": getattr(args, "criterion", None),
+        "max_depth": getattr(args, "max_depth", None),
+        "min_samples_leaf": getattr(args, "min_samples_leaf", None),
+        "ccp_alpha": getattr(args, "ccp_alpha", None),
+        "class_weight": getattr(args, "class_weight", None),
     }
     try:
         model_opts = validate_model_options(spec, provided_opts)
@@ -153,7 +168,24 @@ def cmd_train(args: argparse.Namespace) -> int:
         eff_mode = "custom"
         custom_params = winning_params
         splits_arg = (tr_v, va_v, te_v)
-    elif mid == "gaussian_nb" and any(
+    elif mid == "elastic_net" and any(
+        provided_opts[k] is not None for k in ("alpha", "l1_ratio", "agent_min_freq")
+    ):
+        base_p = dict(spec.tuned_params if args.mode == "tuned_preset" else spec.baseline_params)
+        if provided_opts["alpha"] is not None:
+            base_p["alpha"] = float(provided_opts["alpha"])
+        if provided_opts["l1_ratio"] is not None:
+            base_p["l1_ratio"] = float(provided_opts["l1_ratio"])
+        if provided_opts["agent_min_freq"] is not None:
+            base_p["agent_min_frequency"] = int(provided_opts["agent_min_freq"])
+        try:
+            ElasticNetConfig.from_params(base_p)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+        eff_mode = "custom"
+        custom_params = base_p
+    elif mid in ("gaussian_nb", "xgboost_clf") and any(
         provided_opts[k] not in (None, False) for k in ("calibrate", "var_smoothing", "threshold")
     ):
         base_p = dict(spec.tuned_params if args.mode == "tuned_preset" else spec.baseline_params)
@@ -161,6 +193,27 @@ def cmd_train(args: argparse.Namespace) -> int:
             base_p["calibrate"] = True
         if provided_opts["var_smoothing"] is not None:
             base_p["var_smoothing"] = float(provided_opts["var_smoothing"])
+        if provided_opts["threshold"] is not None:
+            base_p["threshold"] = float(provided_opts["threshold"])
+        eff_mode = "custom"
+        custom_params = base_p
+    elif mid == "decision_tree" and any(
+        provided_opts[k] not in (None, False)
+        for k in ("criterion", "max_depth", "min_samples_leaf", "ccp_alpha", "class_weight", "calibrate", "threshold")
+    ):
+        base_p = dict(spec.tuned_params if args.mode == "tuned_preset" else spec.baseline_params)
+        if provided_opts["criterion"] is not None:
+            base_p["criterion"] = str(provided_opts["criterion"])
+        if provided_opts["max_depth"] is not None:
+            base_p["max_depth"] = int(provided_opts["max_depth"])
+        if provided_opts["min_samples_leaf"] is not None:
+            base_p["min_samples_leaf"] = int(provided_opts["min_samples_leaf"])
+        if provided_opts["ccp_alpha"] is not None:
+            base_p["ccp_alpha"] = float(provided_opts["ccp_alpha"])
+        if provided_opts["class_weight"] is not None:
+            base_p["class_weight"] = str(provided_opts["class_weight"])
+        if provided_opts["calibrate"]:
+            base_p["calibrate"] = True
         if provided_opts["threshold"] is not None:
             base_p["threshold"] = float(provided_opts["threshold"])
         eff_mode = "custom"
@@ -268,9 +321,18 @@ def cmd_cluster(args: argparse.Namespace) -> int:
     provided_opts = {
         "init": getattr(args, "init", None),
         "n_init": getattr(args, "n_init", None),
+        "linkage": getattr(args, "linkage", None),
+        "metric": getattr(args, "metric", None),
     }
     try:
         model_opts = validate_model_options(spec, provided_opts)
+        if mid == "agglomerative":
+            from src.clustering.agglomerative.pipeline import validate_agglomerative_params
+
+            validate_agglomerative_params(
+                model_opts.get("linkage", spec.baseline_params["linkage"]),
+                model_opts.get("metric", spec.baseline_params["metric"]),
+            )
         fs = "original" if str(args.pca).lower() == "none" else "pca"
         pca_v = None if fs == "original" else float(args.pca)
         prefix = args.mode if fs == "pca" else f"{args.mode}_nopca"
@@ -287,6 +349,10 @@ def cmd_cluster(args: argparse.Namespace) -> int:
         custom_p["init"] = model_opts["init"]
     if provided_opts["n_init"] is not None:
         custom_p["n_init"] = int(model_opts["n_init"])
+    if provided_opts["linkage"] is not None:
+        custom_p["linkage"] = model_opts["linkage"]
+    if provided_opts["metric"] is not None:
+        custom_p["metric"] = model_opts["metric"]
 
     mode = "custom" if custom_p and args.mode == "baseline" else args.mode
 
@@ -385,15 +451,23 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--variants", action="store_true", default=False, help="[linear_regression] Run 5-stage ablation variant tests and fit winning config")
     tr.add_argument("--with-optional", action="store_true", default=False, help="[linear_regression] Include Test 6 (night features) with --variants")
     tr.add_argument("--tol", type=float, default=None, help="[linear_regression] Relative RMSE tolerance for --variants (default 0.005)")
-    tr.add_argument("--calibrate", action="store_true", default=False, help="[gaussian_nb] Wrap GaussianNB in 5-fold Sigmoid calibration")
+    tr.add_argument("--alpha", type=float, default=None, help="[elastic_net] Override regularization strength alpha (> 0)")
+    tr.add_argument("--l1-ratio", type=float, default=None, help="[elastic_net] Override L1/L2 mixing ratio in (0, 1]")
+    tr.add_argument("--agent-min-freq", type=int, default=None, help="[elastic_net] Override Agent one-hot min_frequency (>= 1)")
+    tr.add_argument("--calibrate", action="store_true", default=False, help="[gaussian_nb, decision_tree, xgboost_clf] Wrap classifier in 5-fold Sigmoid calibration")
     tr.add_argument("--var-smoothing", type=float, default=None, help="[gaussian_nb] Override var_smoothing")
-    tr.add_argument("--threshold", type=float, default=None, help="[gaussian_nb] Override decision threshold")
+    tr.add_argument("--threshold", type=float, default=None, help="[gaussian_nb, decision_tree, xgboost_clf] Override decision threshold")
+    tr.add_argument("--criterion", choices=["gini", "entropy", "log_loss"], default=None, help="[decision_tree] Impurity split criterion")
+    tr.add_argument("--max-depth", type=int, default=None, help="[decision_tree] Maximum tree depth (0 = unlimited)")
+    tr.add_argument("--min-samples-leaf", type=int, default=None, help="[decision_tree] Minimum samples per leaf")
+    tr.add_argument("--ccp-alpha", type=float, default=None, help="[decision_tree] Cost-complexity pruning alpha")
+    tr.add_argument("--class-weight", choices=["none", "balanced"], default=None, help="[decision_tree] Class weighting mode")
     tr.set_defaults(func=cmd_train)
 
     tu = sub.add_parser("tune", help="Run CV hyperparameter optimization for a supervised model")
     tu.add_argument("--task", choices=["regression", "classification"], required=True)
     tu.add_argument("--model", required=True)
-    tu.add_argument("--method", choices=["random", "grid"], default="random")
+    tu.add_argument("--method", choices=["random", "grid", "optuna"], default="random")
     tu.add_argument("--cv", type=int, default=5)
     tu.add_argument("--n-iter", type=int, default=10)
     tu.add_argument("--feature-space", choices=["original", "pca", "lda"], default="original")
@@ -417,6 +491,8 @@ def build_parser() -> argparse.ArgumentParser:
     # Model-specific clustering options (validated per model via ModelSpec.cli_options)
     cl.add_argument("--init", default=None, help="[kmeans] Centroid initialization ('k-means++' or 'random')")
     cl.add_argument("--n-init", type=int, default=None, help="[kmeans] Number of centroid initializations")
+    cl.add_argument("--linkage", default=None, help="[agglomerative] Linkage criterion ('ward', 'complete', 'average', 'single')")
+    cl.add_argument("--metric", default=None, help="[agglomerative] Distance metric ('euclidean', 'manhattan', 'cosine')")
     cl.set_defaults(func=cmd_cluster)
 
     pr = sub.add_parser("predict", help="Run saved inference pipelines on a preset or CSV file")

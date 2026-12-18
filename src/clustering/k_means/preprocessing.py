@@ -1,8 +1,6 @@
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, OneHotEncoder, FunctionTransformer
-from src.clustering.k_means.audit_functions import audit_features
-from src.clustering.k_means.features import get_feature_frame
 import numpy as np
 
 def build_preprocessor(fs: dict) -> ColumnTransformer:

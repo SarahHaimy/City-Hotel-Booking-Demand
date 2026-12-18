@@ -14,11 +14,12 @@ six==1.17.0
 tzdata==2026.6
 pytest==7.4.2
 scikit-learn==1.9.1
+xgboost==3.4.1
+optuna==5.1.0
 joblib==1.6.0
 scipy==1.18.1
 # GUI + configuration
 streamlit==1.67.0
-plotly==7.2.0
 openpyxl==3.1.5
 pyarrow==26.0.1
 PyYAML==6.0.4

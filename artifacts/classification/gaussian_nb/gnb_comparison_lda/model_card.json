@@ -1,0 +1,102 @@
+{
+  "bundle_id": "classification/gaussian_nb/gnb_comparison_lda",
+  "model_id": "gaussian_nb",
+  "task": "classification",
+  "variant": "gnb_comparison_lda",
+  "display_name": "Gaussian Naive Bayes",
+  "family": "bayes",
+  "source": "project",
+  "run_name": "gnb_comparison_lda",
+  "track_origin": "milestone_1",
+  "is_deployed": false,
+  "selection_criterion": "Highest val F1",
+  "params": {
+    "var_smoothing": 1e-09,
+    "calibrate": false,
+    "threshold": 0.5
+  },
+  "feature_space": "lda",
+  "pca_info": {
+    "requested_components": null,
+    "components_kept": 1,
+    "variance_kept": 1.0
+  },
+  "inputs": [
+    "LeadTime",
+    "ArrivalDateMonth",
+    "StaysInWeekNights",
+    "StaysInWeekendNights",
+    "Adults",
+    "Children",
+    "ReservedRoomType",
+    "Meal",
+    "MarketSegment",
+    "IsRepeatedGuest",
+    "PreviousCancellations",
+    "PreviousBookingsNotCanceled",
+    "CustomerType"
+  ],
+  "forbidden_checked": [
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate",
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "DepositType"
+  ],
+  "preprocessing_steps": [
+    "sanitize",
+    "preprocess",
+    "lda",
+    "classifier"
+  ],
+  "target": "IsCanceled",
+  "threshold": 0.5,
+  "supports_proba": true,
+  "supports_predict_new": true,
+  "metrics": {
+    "val": {
+      "Accuracy": 0.7106745088224252,
+      "Precision": 0.5657708628005658,
+      "Recall": 0.16632016632016633,
+      "F1": 0.2570694087403599,
+      "threshold": 0.5,
+      "TN": 5279,
+      "FP": 307,
+      "FN": 2005,
+      "TP": 400,
+      "n_rows": 7991,
+      "ROC_AUC": 0.7122775009993054,
+      "PR_AUC": 0.49453104337711196,
+      "Brier": 0.1871706559873946
+    },
+    "cv": {
+      "F1_mean": 0.2636742777649731,
+      "F1_std": 0.0011483978477888068,
+      "folds": 2
+    }
+  },
+  "tuning_summary": null,
+  "train_time_s": 1.3665,
+  "n_train_rows": 37289,
+  "n_features_out": 1,
+  "sampling_info": null,
+  "data_version": {
+    "dataset_name": "H2 City Hotel (official splits)",
+    "split_dir": "data\\bayes",
+    "sha256_train": "9e7cbc56f0291737",
+    "cleaning_flags": {
+      "drop_zero_adr": false,
+      "drop_company": true,
+      "keep_zero_nights": true
+    }
+  },
+  "notes": "",
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.13.17",
+  "git_commit": "b2d055a",
+  "created_at": "2026-12-13T16:35:08.840482+00:00",
+  "schema_version": 1
+}

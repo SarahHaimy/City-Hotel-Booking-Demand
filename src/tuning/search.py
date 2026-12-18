@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import itertools
+import time
 from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GridSearchCV, KFold, RandomizedSearchCV, StratifiedKFold
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.model_selection import GridSearchCV, KFold, RandomizedSearchCV, StratifiedKFold, cross_val_score
 
 from src.config import SEED
 from src.evaluation.metrics import compute_clustering_metrics
@@ -15,6 +17,130 @@ from src.registry.specs import FeatureSpace, ModelSpec
 
 def _is_pipeline_param_grid(search_space: dict[str, list[Any]]) -> bool:
     return any("__" in k for k in search_space)
+
+
+def _remap_search_space_for_pipeline(pipe: Any, space: dict[str, list[Any]]) -> dict[str, list[Any]]:
+    """Remap `classifier__*` keys to `classifier__estimator__*` when wrapped in CalibratedClassifierCV."""
+    if not hasattr(pipe, "named_steps"):
+        return dict(space)
+    clf = pipe.named_steps.get("classifier")
+    if not isinstance(clf, CalibratedClassifierCV):
+        return dict(space)
+    valid_params = pipe.get_params(deep=True)
+    remapped: dict[str, list[Any]] = {}
+    for k, v in space.items():
+        if k.startswith("classifier__") and not k.startswith("classifier__estimator__") and k not in valid_params:
+            candidate = "classifier__estimator__" + k[len("classifier__"):]
+            if candidate in valid_params:
+                remapped[candidate] = v
+                continue
+        remapped[k] = v
+    return remapped
+
+
+def _run_optuna_supervised_search(
+    spec: ModelSpec,
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    base: dict[str, Any],
+    space: dict[str, list[Any]],
+    cv: Any,
+    cv_folds: int,
+    n_iter: int,
+    score_name: str,
+    feature_space: FeatureSpace,
+    n_components: float | int | None,
+    progress_cb: Callable[[float, str], None] | None,
+) -> tuple[Any, dict[str, Any], pd.DataFrame, dict[str, Any]]:
+    """Run Optuna Bayesian TPE optimization over `space` (supports both config & pipeline params)."""
+    import optuna
+
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
+    is_pipe_grid = _is_pipeline_param_grid(space)
+    if is_pipe_grid:
+        template_pipe = spec.build_pipeline(base, feature_space, n_components)
+        space = _remap_search_space_for_pipeline(template_pipe, space)
+    n_trials = max(1, int(n_iter))
+    trial_rows: list[dict[str, Any]] = []
+
+    def objective(trial: optuna.Trial) -> float:
+        sampled: dict[str, Any] = {}
+        for key, vals in space.items():
+            if not vals:
+                continue
+            if len(vals) == 1:
+                sampled[key] = vals[0]
+            else:
+                sampled[key] = trial.suggest_categorical(key, list(vals))
+
+        if progress_cb:
+            progress_cb(
+                min(0.95, 0.15 + 0.75 * (trial.number / n_trials)),
+                f"Optuna TPE trial {trial.number + 1}/{n_trials}…",
+            )
+
+        t0 = time.perf_counter()
+        if is_pipe_grid:
+            est = spec.build_pipeline(base, feature_space, n_components)
+            if sampled:
+                est.set_params(**sampled)
+        else:
+            est = spec.build_pipeline({**base, **sampled}, feature_space, n_components)
+
+        fold_scores = cross_val_score(est, X_train, y_train, cv=cv, scoring=score_name, n_jobs=2)
+        fit_time = (time.perf_counter() - t0) / max(cv_folds, 1)
+        mean_s = float(np.mean(fold_scores))
+        std_s = float(np.std(fold_scores))
+
+        row: dict[str, Any] = {f"param_{k}": v for k, v in sampled.items()}
+        row["mean_test_score"] = mean_s
+        row["std_test_score"] = std_s
+        row["mean_fit_time"] = round(fit_time, 4)
+        trial_rows.append(row)
+        return mean_s
+
+    study = optuna.create_study(
+        direction="maximize",
+        sampler=optuna.samplers.TPESampler(seed=SEED),
+    )
+    study.optimize(objective, n_trials=n_trials, show_progress_bar=False)
+
+    best_sampled: dict[str, Any] = {}
+    for key, vals in space.items():
+        if not vals:
+            continue
+        best_sampled[key] = vals[0] if len(vals) == 1 else study.best_params[key]
+
+    clean_best = dict(base)
+    if is_pipe_grid:
+        for k, v in best_sampled.items():
+            clean_best[k.split("__")[-1]] = v
+        best_model = spec.build_pipeline(base, feature_space, n_components)
+        if best_sampled:
+            best_model.set_params(**best_sampled)
+    else:
+        clean_best.update(best_sampled)
+        best_model = spec.build_pipeline(clean_best, feature_space, n_components)
+
+    best_model.fit(X_train, y_train)
+
+    trials_df = (
+        pd.DataFrame(trial_rows)
+        .sort_values("mean_test_score", ascending=False)
+        .reset_index(drop=True)
+    )
+    trials_df["rank_test_score"] = np.arange(1, len(trials_df) + 1)
+
+    summary = {
+        "method": "optuna",
+        "scoring": score_name,
+        "cv_folds": cv_folds,
+        "n_candidates": int(len(trials_df)),
+        "best_cv_score": float(study.best_value),
+        "best_params": clean_best,
+        "search_space": {k: [str(x) if x is None else x for x in v] for k, v in space.items()},
+    }
+    return best_model, clean_best, trials_df, summary
 
 
 def run_supervised_search(
@@ -43,6 +169,22 @@ def run_supervised_search(
         if spec.task == "classification"
         else KFold(n_splits=cv_folds, shuffle=True, random_state=SEED)
     )
+
+    if method == "optuna":
+        return _run_optuna_supervised_search(
+            spec=spec,
+            X_train=X_train,
+            y_train=y_train,
+            base=base,
+            space=space,
+            cv=cv,
+            cv_folds=cv_folds,
+            n_iter=n_iter,
+            score_name=score_name,
+            feature_space=feature_space,
+            n_components=n_components,
+            progress_cb=progress_cb,
+        )
 
     # Case A: config-level search space (e.g. LinearRegression variant parameters)
     if not _is_pipeline_param_grid(space):
@@ -91,6 +233,7 @@ def run_supervised_search(
 
     # Case B: estimator parameter grid via sklearn GridSearchCV / RandomizedSearchCV
     est = spec.build_pipeline(base, feature_space, n_components)
+    space = _remap_search_space_for_pipeline(est, space)
     total_grid = int(np.prod([len(v) for v in space.values()])) if space else 1
     if method == "grid" or total_grid <= n_iter:
         searcher: Any = GridSearchCV(
@@ -131,6 +274,7 @@ def run_supervised_search(
         "best_params": clean_best,
         "search_space": {k: [str(x) if x is None else x for x in v] for k, v in space.items()},
     }
+    #best pipeline/ hyperparam/ combination results and summary for search
     return searcher.best_estimator_, clean_best, trials_df, summary
 
 
@@ -160,7 +304,11 @@ def run_clustering_search(
         cand = {**base, **override}
         if progress_cb:
             progress_cb((idx + 0.15) / max(len(combos), 1), f"Clustering candidate {idx + 1}/{len(combos)}: {override}")
-        pipe = spec.build_pipeline(cand, feature_space, n_components)
+        try:
+            pipe = spec.build_pipeline(cand, feature_space, n_components)
+        except ValueError:
+            # Skip invalid hyperparameter combinations (e.g. linkage='ward' with non-euclidean metric).
+            continue
         est = pipe.named_steps["clusterer"]
         X_trans = pipe[:-1].fit_transform(X_raw)
         if hasattr(est, "fit_predict"):
@@ -176,6 +324,7 @@ def run_clustering_search(
         row["silhouette"] = m["silhouette"]
         row["davies_bouldin"] = m["davies_bouldin"]
         row["calinski_harabasz"] = m["calinski_harabasz"]
+        row["min_cluster_pct"] = m["min_cluster_pct"]
         row["noise_pct"] = m["noise_pct"]
         if hasattr(est, "inertia_"):
             row["inertia"] = float(est.inertia_)
@@ -185,9 +334,15 @@ def run_clustering_search(
         row["mean_test_score"] = m["silhouette"] if m["silhouette"] is not None else -1.0
         rows.append(row)
 
-        # Require >= 2 clusters and < 50% noise for DBSCAN to count as a sensible clustering
+        # Require >= 2 clusters, < 50% noise (DBSCAN), and >= 5% smallest cluster to prevent
+        # degenerate single-outlier splits (common in complete/average Euclidean hierarchical linkage).
         sil = m["silhouette"]
-        valid = sil is not None and m["n_clusters"] >= 2 and m["noise_pct"] < 0.50
+        valid = (
+            sil is not None
+            and m["n_clusters"] >= 2
+            and m["noise_pct"] < 0.50
+            and m["min_cluster_pct"] >= 0.05
+        )
         if valid and float(sil) > best_sil:
             best_sil = float(sil)
             best_params = cand

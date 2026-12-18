@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from src.evaluation.metrics import METRIC_META, format_metric
+from src.evaluation.metrics import METRIC_META, format_metric, pick_baseline_and_optimized
 
 
 def generate_comparison_summary(
@@ -50,9 +50,10 @@ def generate_comparison_summary(
     pair_rows = []
     for m_name, grp in work.groupby("display_name"):
         by_v = {str(r["variant"]): float(r[primary_metric]) for _, r in grp.dropna(subset=[primary_metric]).iterrows()}
-        b_v = by_v.get("baseline", by_v.get("baseline_nopca"))
-        t_v = by_v.get("tuned", by_v.get("variant_selected", by_v.get("baseline_pca90")))
-        if b_v is not None and t_v is not None and len(by_v) >= 2:
+        b_key, t_key = pick_baseline_and_optimized(by_v)
+        if b_key is not None and t_key is not None and len(by_v) >= 2:
+            b_v = by_v[b_key]
+            t_v = by_v[t_key]
             gain_v = (t_v - b_v) if hib else (b_v - t_v)
             rel_v = (gain_v / abs(b_v) * 100.0) if b_v != 0 else 0.0
             pair_rows.append({"model": str(m_name), "baseline": b_v, "tuned": t_v, "gain": gain_v, "rel_gain": rel_v})

@@ -75,7 +75,7 @@
       "FN": 511,
       "TP": 1894,
       "n_rows": 7991,
-      "ROC_AUC": 0.7122771288184824,
+      "ROC_AUC": 0.7122770916004,
       "PR_AUC": 0.4945309639545716,
       "Brier": 0.1868143099459532
     },
@@ -86,7 +86,7 @@
     }
   },
   "tuning_summary": null,
-  "train_time_s": 11.1565,
+  "train_time_s": 6.0341,
   "n_train_rows": 37289,
   "n_features_out": 1,
   "sampling_info": null,
@@ -103,8 +103,8 @@
   "notes": "",
   "seed": 42,
   "sklearn_version": "1.9.1",
-  "python_version": "3.13.14",
-  "git_commit": "20e6691",
-  "created_at": "2026-12-18T16:29:57.820437+00:00",
+  "python_version": "3.13.5",
+  "git_commit": "eec51ac",
+  "created_at": "2026-12-18T03:18:31.222371+00:00",
   "schema_version": 1
 }

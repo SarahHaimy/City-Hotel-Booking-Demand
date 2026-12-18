@@ -1,0 +1,119 @@
+{
+  "bundle_id": "classification/decision_tree/baseline",
+  "model_id": "decision_tree",
+  "task": "classification",
+  "variant": "baseline",
+  "display_name": "Decision Tree",
+  "family": "tree",
+  "source": "project",
+  "run_name": "baseline",
+  "track_origin": "milestone_2_suite",
+  "is_deployed": false,
+  "selection_criterion": "Highest val F1",
+  "params": {
+    "criterion": "gini",
+    "max_depth": 0,
+    "min_samples_split": 2,
+    "min_samples_leaf": 1,
+    "ccp_alpha": 0.0,
+    "class_weight": "none",
+    "calibrate": false,
+    "threshold": 0.5
+  },
+  "feature_space": "original",
+  "pca_info": {
+    "requested_components": null
+  },
+  "inputs": [
+    "LeadTime",
+    "ArrivalDateMonth",
+    "StaysInWeekNights",
+    "StaysInWeekendNights",
+    "Adults",
+    "Children",
+    "ReservedRoomType",
+    "Meal",
+    "MarketSegment",
+    "IsRepeatedGuest",
+    "PreviousCancellations",
+    "PreviousBookingsNotCanceled",
+    "CustomerType"
+  ],
+  "forbidden_checked": [
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate",
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "DepositType"
+  ],
+  "preprocessing_steps": [
+    "sanitize",
+    "preprocess",
+    "classifier"
+  ],
+  "target": "IsCanceled",
+  "threshold": 0.5,
+  "supports_proba": true,
+  "supports_predict_new": true,
+  "metrics": {
+    "val": {
+      "Accuracy": 0.6722562883243649,
+      "Precision": 0.45843045843045843,
+      "Recall": 0.49064449064449067,
+      "F1": 0.4739907611970275,
+      "threshold": 0.5,
+      "TN": 4192,
+      "FP": 1394,
+      "FN": 1225,
+      "TP": 1180,
+      "n_rows": 7991,
+      "ROC_AUC": 0.6202990026298297,
+      "PR_AUC": 0.39006644403103163,
+      "Brier": 0.31120350284859455
+    },
+    "cv": {
+      "F1_mean": 0.4583722419781335,
+      "F1_std": 0.01010790332802843,
+      "folds": 5
+    },
+    "test": {
+      "Accuracy": 0.6688774871730697,
+      "Precision": 0.4520493434142459,
+      "Recall": 0.4723492723492724,
+      "F1": 0.46197641317608784,
+      "threshold": 0.5,
+      "TN": 4209,
+      "FP": 1377,
+      "FN": 1269,
+      "TP": 1136,
+      "n_rows": 7991,
+      "ROC_AUC": 0.6157490548467993,
+      "PR_AUC": 0.383399959345558,
+      "Brier": 0.3159234466798021
+    }
+  },
+  "tuning_summary": null,
+  "train_time_s": 0.3972,
+  "n_train_rows": 37289,
+  "n_features_out": 43,
+  "sampling_info": null,
+  "data_version": {
+    "dataset_name": "H2 City Hotel (official splits)",
+    "split_dir": "data\\bayes",
+    "sha256_train": "9e7cbc56f0291737",
+    "cleaning_flags": {
+      "drop_zero_adr": false,
+      "drop_company": true,
+      "keep_zero_nights": true
+    }
+  },
+  "notes": "",
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.14.10",
+  "git_commit": "345972f",
+  "created_at": "2026-12-17T23:54:16.336245+00:00",
+  "schema_version": 1
+}

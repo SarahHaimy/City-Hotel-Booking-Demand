@@ -1,0 +1,12 @@
+{
+  "stage1_config": {
+    "feature_set": "gnb_exact",
+    "cat_encoding": "ohe",
+    "include_agent": true,
+    "include_channel": false,
+    "include_day_of_month": false,
+    "agent_min_frequency": 10,
+    "other_min_frequency": 20
+  },
+  "stage1_scale_pos_weight": 1.0
+}

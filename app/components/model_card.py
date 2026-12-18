@@ -26,6 +26,7 @@ from src.evaluation.metrics import (
     TASK_METRICS,
     compute_classification_metrics,
     format_metric,
+    pick_baseline_and_optimized,
 )
 from src.registry.artifacts import ArtifactBundle, ArtifactStore
 from src.registry.specs import ModelSpec
@@ -38,14 +39,13 @@ def render_spec_summary_card(
     is_currently_open: bool = False,
 ) -> ArtifactBundle | None:
     by_var = {b.card.variant: b for b in bundles if b.card.source == "project"}
+    base_k, opt_k = pick_baseline_and_optimized(by_var)
     best_b = (
-        by_var.get("tuned")
-        or by_var.get("variant_selected")
-        or by_var.get("baseline_pca90")
-        or by_var.get("baseline")
+        (by_var.get(opt_k) if opt_k else None)
+        or (by_var.get(base_k) if base_k else None)
         or (bundles[0] if bundles else None)
     )
-    base_b = by_var.get("baseline") or by_var.get("baseline_nopca")
+    base_b = by_var.get(base_k) if base_k else None
 
     with glass_container("frosted"):
         badges = family_pill_html(spec.family)
@@ -118,9 +118,17 @@ def render_bundle_detail_panel(
             card = bundle.card
 
     baseline_ref = next(
-        (b for b in sibling_bundles if b.card.variant == "baseline" and b.card.feature_space == "original"),
+        (
+            b
+            for b in sibling_bundles
+            if b.card.variant in ("baseline", "baseline_nopca", "rf_baseline")
+            and b.card.feature_space == "original"
+        ),
         None,
     )
+    if baseline_ref is None:
+        base_ref_k, _ = pick_baseline_and_optimized({b.card.variant: b for b in sibling_bundles})
+        baseline_ref = next((b for b in sibling_bundles if b.card.variant == base_ref_k), None) if base_ref_k else None
 
     t_spec, t_perf, t_diag, t_prov = st.tabs(
         [
@@ -328,16 +336,26 @@ def render_bundle_detail_panel(
                 add_to_compare(card.bundle_id)
                 st.toast(f"Added {card.display_name} ({card.variant}) to comparison basket.")
         with a3:
-            zip_bytes = store.export_bundle_zip(card.bundle_id)
-            st.download_button(
-                "Download Bundle (.zip)",
-                data=zip_bytes,
-                file_name=f"{card.bundle_id.replace('/', '_')}.zip",
-                mime="application/zip",
-                icon=":material/download:",
-                width="stretch",
-                key=f"dl_zip_{card.bundle_id}",
-            )
+            if bundle.has_pipeline:
+                zip_bytes = store.export_bundle_zip(card.bundle_id)
+                st.download_button(
+                    "Download Bundle (.zip)",
+                    data=zip_bytes,
+                    file_name=f"{card.bundle_id.replace('/', '_')}.zip",
+                    mime="application/zip",
+                    icon=":material/download:",
+                    width="stretch",
+                    key=f"dl_zip_{card.bundle_id}",
+                )
+            else:
+                st.button(
+                    "Pipeline Missing (.joblib)",
+                    disabled=True,
+                    icon=":material/warning:",
+                    width="stretch",
+                    key=f"dl_zip_miss_{card.bundle_id}",
+                )
+                st.caption("Run `python main.py build-artifacts` to build `pipeline.joblib`.")
         with a4:
             if card.source == "user":
                 if st.button("Delete User Bundle", key=f"del_btn_{card.bundle_id}", icon=":material/delete:", width="stretch"):

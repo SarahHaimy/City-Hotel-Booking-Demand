@@ -1,0 +1,114 @@
+{
+  "bundle_id": "clustering/agglomerative/baseline_pca90",
+  "model_id": "agglomerative",
+  "task": "clustering",
+  "variant": "baseline_pca90",
+  "display_name": "Agglomerative Hierarchical Clustering",
+  "family": "hierarchical",
+  "source": "project",
+  "run_name": "baseline_pca90",
+  "track_origin": "milestone_2_suite",
+  "is_deployed": false,
+  "selection_criterion": "Highest internal Silhouette score (unsupervised)",
+  "params": {
+    "n_clusters": 3,
+    "linkage": "ward",
+    "metric": "euclidean"
+  },
+  "feature_space": "pca",
+  "pca_info": {
+    "requested_components": 0.9,
+    "components_kept": 7,
+    "variance_kept": 0.9050841412369417,
+    "explained_variance_ratio": [
+      0.27607842461311066,
+      0.19552580106447018,
+      0.1420078042454802,
+      0.10651424921991544,
+      0.09161513324806833,
+      0.057311623007515466,
+      0.036031105838381365
+    ]
+  },
+  "inputs": [
+    "LeadTime",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "ADR",
+    "RequiredCarParkingSpaces",
+    "TotalOfSpecialRequests",
+    "IsRepeatedGuest",
+    "MarketSegment",
+    "CustomerType",
+    "Meal"
+  ],
+  "forbidden_checked": [
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "DepositType",
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate"
+  ],
+  "preprocessing_steps": [
+    "engineer",
+    "prep",
+    "pca",
+    "clusterer"
+  ],
+  "target": null,
+  "threshold": null,
+  "supports_proba": false,
+  "supports_predict_new": false,
+  "metrics": {
+    "train": {
+      "n_clusters": 3,
+      "n_rows": 6000,
+      "noise_count": 0,
+      "noise_pct": 0.0,
+      "cluster_sizes": [
+        3507,
+        1067,
+        1426
+      ],
+      "cluster_size_map": {
+        "0": 3507,
+        "1": 1067,
+        "2": 1426
+      },
+      "min_cluster_pct": 0.17783333333333334,
+      "silhouette": 0.12472457027427762,
+      "davies_bouldin": 1.9049778085435332,
+      "calinski_harabasz": 939.3945967054578
+    }
+  },
+  "tuning_summary": null,
+  "train_time_s": 1.7207,
+  "n_train_rows": 6000,
+  "n_features_out": 7,
+  "sampling_info": {
+    "strategy": "uniform_random_subset (documented per PDF \u00a710 for O(n\u00b2) distance matrices)",
+    "sample_rows": 6000,
+    "full_rows": 52318,
+    "seed": 42
+  },
+  "data_version": {
+    "dataset_name": "H2 City Hotel (cleaned)",
+    "sha256_train": "56f10a46e5718ed8",
+    "cleaning_flags": {
+      "drop_zero_adr": true,
+      "drop_company": true,
+      "keep_zero_nights": false
+    }
+  },
+  "notes": "",
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.14.4",
+  "git_commit": "b2d055a",
+  "created_at": "2026-12-13T14:22:36.303799+00:00",
+  "schema_version": 1
+}

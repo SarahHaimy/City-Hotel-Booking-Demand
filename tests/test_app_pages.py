@@ -79,3 +79,34 @@ def test_sidebar_recent_job_inspect_opens_dialog():
         assert at.session_state["catalog_selected_bundle"] == "regression/linear_regression/variant_selected"
     finally:
         shutil.rmtree(runner.runs_dir / test_job_id, ignore_errors=True)
+
+
+def test_batch_evaluate_mode2_renders_without_exception():
+    at = AppTest.from_file(str(APP_ENTRY), default_timeout=60)
+    at.run()
+    at.switch_page("views/batch_evaluate.py")
+    at.run()
+    assert not at.exception
+
+    # Switch to Mode 2 ("Evaluate Models on Project Validation / Final Test Splits")
+    at.radio[0].set_value("2. Evaluate Models on Project Validation / Final Test Splits").run()
+    assert not at.exception
+    err_msgs = [e.value for e in at.error]
+    assert not any("An unexpected error occurred" in m for m in err_msgs), err_msgs
+
+
+def test_compare_basket_end_to_end():
+    at = AppTest.from_file(str(APP_ENTRY), default_timeout=45)
+    at.run()
+    at.session_state["compare_basket"] = [
+        "regression/linear_regression/baseline",
+        "regression/xgboost_reg/tuned",
+    ]
+    at.switch_page("views/compare.py")
+    at.run()
+    assert not at.exception
+    at.checkbox(key="cmp_basket_only").check().run()
+    assert not at.exception
+    err_msgs = [e.value for e in at.error]
+    assert not any("An unexpected error occurred" in m for m in err_msgs), err_msgs
+

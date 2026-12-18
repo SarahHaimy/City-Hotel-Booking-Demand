@@ -55,33 +55,48 @@
     "classifier"
   ],
   "target": "IsCanceled",
-  "threshold": 0.25,
+  "threshold": 0.5,
   "supports_proba": true,
   "supports_predict_new": true,
   "metrics": {
     "val": {
-      "Accuracy": 0.6469778500813415,
-      "Precision": 0.450640721404841,
-      "Recall": 0.7896049896049896,
-      "F1": 0.5738026892279801,
-      "threshold": 0.25,
-      "TN": 3271,
-      "FP": 2315,
-      "FN": 506,
-      "TP": 1899,
+      "Accuracy": 0.7304467525966712,
+      "Precision": 0.6279306829765545,
+      "Recall": 0.25613305613305615,
+      "F1": 0.3638511518015357,
+      "threshold": 0.5,
+      "TN": 5221,
+      "FP": 365,
+      "FN": 1789,
+      "TP": 616,
       "n_rows": 7991,
       "ROC_AUC": 0.7464320885373517,
       "PR_AUC": 0.5679047663737609,
-      "Brier": 0.17525836756893357
+      "Brier": 0.17525836756893354
     },
     "cv": {
       "F1_mean": 0.3418492960657197,
       "F1_std": 0.012729192586606732,
       "folds": 5
+    },
+    "test": {
+      "Accuracy": 0.7321987235640095,
+      "Precision": 0.6399155227032735,
+      "Recall": 0.251975051975052,
+      "F1": 0.3615751789976134,
+      "threshold": 0.5,
+      "TN": 5245,
+      "FP": 341,
+      "FN": 1799,
+      "TP": 606,
+      "n_rows": 7991,
+      "ROC_AUC": 0.7397240874684483,
+      "PR_AUC": 0.5758405309066241,
+      "Brier": 0.17510678720876396
     }
   },
   "tuning_summary": null,
-  "train_time_s": 7.7286,
+  "train_time_s": 3.6897,
   "n_train_rows": 37289,
   "n_features_out": 43,
   "sampling_info": null,
@@ -98,8 +113,8 @@
   "notes": "",
   "seed": 42,
   "sklearn_version": "1.9.1",
-  "python_version": "3.13.14",
-  "git_commit": "20e6691",
-  "created_at": "2026-12-18T16:23:36.591834+00:00",
+  "python_version": "3.13.5",
+  "git_commit": "eec51ac",
+  "created_at": "2026-12-18T03:14:35.629482+00:00",
   "schema_version": 1
 }

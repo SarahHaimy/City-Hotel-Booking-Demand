@@ -5,7 +5,7 @@ import streamlit as st
 
 from app.cache import get_cached_store
 from app.components.style import family_pill_html, glass_container, page_header, pill_html, run_page_safely, section_header
-from src.evaluation.metrics import format_metric
+from src.evaluation.metrics import format_metric, pick_baseline_and_optimized
 from src.registry.registry import list_specs
 
 
@@ -68,14 +68,17 @@ def _render() -> None:
     for task_key in ("regression", "classification", "clustering"):
         specs = list_specs(task_key)
         tbundles = [b for b in proj_bundles if b.card.task == task_key]
-        models_with_base = {b.card.model_id for b in tbundles if b.card.variant in ("baseline", "baseline_nopca")}
-        models_with_opt = {
-            b.card.model_id
-            for b in tbundles
-            if b.card.variant in ("tuned", "variant_selected", "baseline_pca90")
-        }
+        paired = 0
+        for spec in specs:
+            variants = {b.card.variant for b in tbundles if b.card.model_id == spec.model_id}
+            b_k, o_k = pick_baseline_and_optimized(variants)
+            if b_k is not None and o_k is not None:
+                paired += 1
         pca_lda_cnt = sum(1 for b in tbundles if b.card.feature_space in ("pca", "lda"))
-        paired = len(models_with_base & models_with_opt)
+        if task_key == "clustering":
+            milestone_status = "2+ Families Complete" if paired >= 2 else f"Milestone 1 Verified ({paired} family)"
+        else:
+            milestone_status = "3+ Families Complete" if paired >= 3 else f"In Progress ({paired}/{len(specs)} paired)"
         track_rows.append(
             {
                 "Analytical Track": task_key.title(),
@@ -83,7 +86,7 @@ def _render() -> None:
                 "Baseline + Optimized Pairs": f"{paired} / {len(specs)}",
                 "PCA / LDA Variants": pca_lda_cnt,
                 "Saved Project Bundles": len(tbundles),
-                "Milestone Status": "3+ Complete" if paired >= 3 else f"Milestone 1 Verified ({paired} family)",
+                "Milestone Status": milestone_status,
             }
         )
     st.dataframe(track_rows, width="stretch", hide_index=True)

@@ -1,3 +1,10 @@
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from src.data.loader import load_h2
 from src.data.data_cleaning import clean_data
 
@@ -17,4 +24,4 @@ train, val, test = split_data(cleaned)
 
 print(summarize_splits(train, val, test))
 
-save_splits(train, val, test, out_dir="data/bayes")
+save_splits(train, val, test, out_dir=ROOT / "data" / "bayes")

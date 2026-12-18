@@ -103,7 +103,7 @@
     }
   },
   "tuning_summary": null,
-  "train_time_s": 12.9541,
+  "train_time_s": 7.4497,
   "n_train_rows": 37289,
   "n_features_out": 15,
   "sampling_info": null,
@@ -120,8 +120,8 @@
   "notes": "",
   "seed": 42,
   "sklearn_version": "1.9.1",
-  "python_version": "3.13.14",
-  "git_commit": "20e6691",
-  "created_at": "2026-12-18T16:29:21.878826+00:00",
+  "python_version": "3.13.5",
+  "git_commit": "eec51ac",
+  "created_at": "2026-12-18T03:18:12.286230+00:00",
   "schema_version": 1
 }

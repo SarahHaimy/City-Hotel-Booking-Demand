@@ -17,6 +17,7 @@ from sklearn.inspection import permutation_importance
 from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score
 
 from src.classification.models import build_clf_preprocessor, sanitize_classification_inputs
+from src.clustering.agglomerative.pipeline import scipy_linkage_params
 from src.clustering.k_means.features import FEATURE_SET
 from src.clustering.k_means.learn import cluster_profile, posthoc_cancel_rate
 from src.clustering.models import describe_cluster_personas, engineer_cluster_features
@@ -239,7 +240,7 @@ def train_supervised_model(
     mode: Literal["baseline", "tuned_preset", "custom", "tune"] = "baseline",
     custom_params: dict[str, Any] | None = None,
     search_space: dict[str, list[Any]] | None = None,
-    search_method: Literal["grid", "random"] = "random",
+    search_method: Literal["grid", "random", "optuna"] = "random",
     cv_folds: int = 5,
     n_iter: int = 12,
     feature_space: FeatureSpace = "original",
@@ -256,6 +257,8 @@ def train_supervised_model(
     progress_cb: ProgressCallback | None = None,
     store: ArtifactStore | None = None,
     extra_tables_override: dict[str, pd.DataFrame] | None = None,
+    tuning_results_override: pd.DataFrame | None = None,
+    tuning_summary_override: dict[str, Any] | None = None,
 ) -> ArtifactBundle:
     """Train or tune any registered supervised model and persist its complete ArtifactBundle."""
     cb = progress_cb or _noop_progress
@@ -331,6 +334,10 @@ def train_supervised_model(
             pca_components if feature_space == "pca" else None,
         )
         fitted_model.fit(X_train, y_train)
+        if tuning_results_override is not None:
+            tuning_df = tuning_results_override
+        if tuning_summary_override is not None:
+            tuning_summary = tuning_summary_override
     train_secs = time.perf_counter() - t0
 
     # Cross-validation fold scores on training split for stability boxplots
@@ -376,7 +383,7 @@ def train_supervised_model(
         val_proba = np.asarray(fitted_model.predict_proba(X_val)[:, 1], dtype=float)
         sweep_df = sweep_thresholds(y_val, val_proba)
         extra_tables["threshold_sweep"] = sweep_df
-        if tune_threshold or mode in ("tune", "tuned_preset"):
+        if tune_threshold:
             best_row = sweep_df.sort_values("F1", ascending=False).iloc[0]
             threshold_used = float(best_row["threshold"])
         else:
@@ -500,6 +507,8 @@ def train_clustering_model(
     progress_cb: ProgressCallback | None = None,
     store: ArtifactStore | None = None,
     extra_tables_override: dict[str, pd.DataFrame] | None = None,
+    tuning_results_override: pd.DataFrame | None = None,
+    tuning_summary_override: dict[str, Any] | None = None,
 ) -> ArtifactBundle:
     """Fit or optimize an unsupervised clustering algorithm and save profiles, 2D PCA, and dendrograms."""
     cb = progress_cb or _noop_progress
@@ -613,12 +622,21 @@ def train_clustering_model(
     extra_tables["pca_2d"] = proj_df
     extra_json["pca_2d_variance"] = ev2
 
-    # Ward dendrogram coordinates for Agglomerative Hierarchical clustering
+    # Truncated dendrogram coordinates for Agglomerative Hierarchical clustering
     if model_id == "agglomerative":
         dend_sub = X_trans if len(X_trans) <= 2000 else X_trans[np.random.default_rng(SEED).choice(len(X_trans), size=2000, replace=False)]
-        Z_link = linkage(dend_sub, method="ward")
+        lnk_method, lnk_metric = scipy_linkage_params(
+            chosen_params.get("linkage", "ward"),
+            chosen_params.get("metric", "euclidean"),
+        )
+        Z_link = linkage(dend_sub, method=lnk_method, metric=lnk_metric)
         ddata = dendrogram(Z_link, truncate_mode="lastp", p=28, no_plot=True)
-        extra_json["dendrogram"] = {"icoord": ddata["icoord"], "dcoord": ddata["dcoord"]}
+        extra_json["dendrogram"] = {
+            "icoord": ddata["icoord"],
+            "dcoord": ddata["dcoord"],
+            "linkage": lnk_method,
+            "metric": chosen_params.get("metric", "euclidean"),
+        }
 
     pca_info, n_feat_out = _extract_pca_info(fitted_pipe, feature_space, nc)
     if source == "user":
@@ -813,7 +831,6 @@ def build_official_artifacts(
     store: ArtifactStore | None = None,
 ) -> list[str]:
     """Generate only the exact model configurations implemented in the repository."""
-    _ = (core_only, run_grid_search)
     cb = progress_cb or _noop_progress
     store = store or get_store()
     built: list[str] = []
@@ -826,7 +843,7 @@ def build_official_artifacts(
         return False
 
     generate_sample_csvs()
-    total_steps = 7
+    total_steps = 7 if core_only else 26
     step = 0
 
     def bump(msg: str) -> None:
@@ -855,6 +872,137 @@ def build_official_artifacts(
             store=store,
         )
         built.append(b_reg1.card.bundle_id)
+
+    # 1b. Regression (src/regression/elasticNet/): baseline + CV-tuned ElasticNet
+    if not core_only:
+        bump("ElasticNet Regression: baseline (alpha=0.001, l1_ratio=0.5, best OLS features)")
+        if not _exists("regression/elastic_net/baseline"):
+            b_en0 = train_supervised_model(
+                "regression",
+                "elastic_net",
+                mode="baseline",
+                variant_override="baseline",
+                evaluate_test=True,
+                store=store,
+            )
+            built.append(b_en0.card.bundle_id)
+
+        bump("ElasticNet Regression: tuned (5-fold CV over alpha, l1_ratio, agent_min_frequency)")
+        if not _exists("regression/elastic_net/tuned"):
+            if run_grid_search:
+                b_en1 = train_supervised_model(
+                    "regression",
+                    "elastic_net",
+                    mode="tune",
+                    search_method="grid",
+                    cv_folds=5,
+                    variant_override="tuned",
+                    evaluate_test=True,
+                    store=store,
+                )
+            else:
+                b_en1 = train_supervised_model(
+                    "regression",
+                    "elastic_net",
+                    mode="tuned_preset",
+                    variant_override="tuned",
+                    evaluate_test=True,
+                    store=store,
+                )
+            built.append(b_en1.card.bundle_id)
+
+        # 1c. Regression (src/regression/xgboost_reg/): baseline (untuned defaults) + Optuna TPE tuned
+        bump("XGBoost Regressor: baseline (untuned standard defaults)")
+        if not _exists("regression/xgboost_reg/baseline"):
+            b_xgb0 = train_supervised_model(
+                "regression", "xgboost_reg", mode="baseline", evaluate_test=True, store=store
+            )
+            built.append(b_xgb0.card.bundle_id)
+
+        bump("XGBoost Regressor: tuned (Stage 1 tree_rich + native_cat, Stage 2 Optuna TPE)")
+        if not _exists("regression/xgboost_reg/tuned"):
+            xgb_spec = get_spec("regression", "xgboost_reg")
+            xgb_trials_df: pd.DataFrame | None = None
+            xgb_tuning_sum: dict[str, Any] | None = None
+            xgb_out_dir = cfg_path("outputs") / "regression" / "xgboost_reg"
+            stage2_csv = xgb_out_dir / "stage2_tuning_results.csv"
+            if stage2_csv.exists():
+                raw_trials = pd.read_csv(stage2_csv)
+                p_cols = [c for c in raw_trials.columns if c.startswith("param_")]
+                xgb_trials_df = raw_trials[p_cols].copy()
+                if "best_n_estimators" in raw_trials.columns:
+                    xgb_trials_df["param_n_estimators"] = raw_trials["best_n_estimators"]
+                xgb_trials_df["mean_test_score"] = -raw_trials["cv_rmse_mean"].astype(float)
+                xgb_trials_df["std_test_score"] = raw_trials["cv_rmse_std"].astype(float)
+                xgb_trials_df["mean_fit_time"] = raw_trials.get("duration_s", 0.0)
+                xgb_trials_df["rank_test_score"] = raw_trials["rank"].astype(int)
+                xgb_tuning_sum = {
+                    "method": "optuna",
+                    "scoring": xgb_spec.default_scoring,
+                    "cv_folds": 5,
+                    "n_candidates": int(len(xgb_trials_df)),
+                    "best_cv_score": float(xgb_trials_df["mean_test_score"].max()),
+                    "best_params": dict(xgb_spec.tuned_params),
+                    "search_space": xgb_spec.search_space,
+                }
+            b_xgb1 = train_supervised_model(
+                "regression",
+                "xgboost_reg",
+                mode="tuned_preset",
+                variant_override="tuned",
+                evaluate_test=True,
+                store=store,
+                tuning_results_override=xgb_trials_df,
+                tuning_summary_override=xgb_tuning_sum,
+            )
+            built.append(b_xgb1.card.bundle_id)
+
+        # 1d. Regression (src/regression/random_forest/): baseline + tuned + tuned_pca90
+        bump("Random Forest Regressor: rf_baseline (100 trees, max_features=1.0, min_samples_leaf=1)")
+        if not _exists("regression/random_forest_reg/rf_baseline"):
+            b_rf0 = train_supervised_model(
+                "regression",
+                "random_forest_reg",
+                mode="baseline",
+                feature_space="original",
+                cv_folds=3,
+                evaluate_test=True,
+                variant_override="rf_baseline",
+                run_name="rf_baseline",
+                store=store,
+            )
+            built.append(b_rf0.card.bundle_id)
+
+        bump("Random Forest Regressor: rf_tuned (200 trees, max_features=0.7)")
+        if not _exists("regression/random_forest_reg/rf_tuned"):
+            b_rf1 = train_supervised_model(
+                "regression",
+                "random_forest_reg",
+                mode="tuned_preset",
+                feature_space="original",
+                cv_folds=3,
+                evaluate_test=True,
+                variant_override="rf_tuned",
+                run_name="rf_tuned",
+                store=store,
+            )
+            built.append(b_rf1.card.bundle_id)
+
+        bump("Random Forest Regressor: rf_tuned_pca90 (200 trees, max_features=0.7, PCA 90%)")
+        if not _exists("regression/random_forest_reg/rf_tuned_pca90"):
+            b_rf2 = train_supervised_model(
+                "regression",
+                "random_forest_reg",
+                mode="tuned_preset",
+                feature_space="pca",
+                pca_components=0.90,
+                cv_folds=3,
+                evaluate_test=True,
+                variant_override="rf_tuned_pca90",
+                run_name="rf_tuned_pca90",
+                store=store,
+            )
+            built.append(b_rf2.card.bundle_id)
 
     # 2. Classification (src/classification/): baseline + tuned (var_smoothing=1e-5, thr=0.60) + calibrated
     bump("Gaussian Naive Bayes: baseline (var_smoothing=1e-9, thr=0.50)")
@@ -894,6 +1042,158 @@ def build_official_artifacts(
         )
         built.append(c_cal.card.bundle_id)
 
+    if not core_only:
+        bump("Decision Tree: baseline (unconstrained Gini CART, thr=0.50)")
+        if not _exists("classification/decision_tree/baseline"):
+            c_dt0 = train_supervised_model(
+                "classification", "decision_tree", mode="baseline", evaluate_test=True, store=store
+            )
+            built.append(c_dt0.card.bundle_id)
+
+        bump("Decision Tree: tuned (CV pruning search + validation threshold tuning)")
+        if not _exists("classification/decision_tree/tuned"):
+            c_dt1 = train_supervised_model(
+                "classification",
+                "decision_tree",
+                mode="tune",
+                search_method="random",
+                n_iter=16,
+                tune_threshold=True,
+                variant_override="tuned",
+                evaluate_test=True,
+                store=store,
+            )
+            built.append(c_dt1.card.bundle_id)
+
+        # 2b. Classification (src/classification/xgboost_clf/): baseline (untuned defaults) + Optuna TPE tuned
+        bump("XGBoost Classifier: baseline (untuned defaults, 13 CLF_FEATURES, thr=0.50)")
+        if not _exists("classification/xgboost_clf/baseline"):
+            c_xgb0 = train_supervised_model(
+                "classification", "xgboost_clf", mode="baseline", evaluate_test=True, store=store
+            )
+            built.append(c_xgb0.card.bundle_id)
+
+        bump("XGBoost Classifier: tuned (Stage 1 gnb_exact+Agent OHE, Stage 2 Optuna TPE)")
+        if not _exists("classification/xgboost_clf/tuned"):
+            xgb_clf_spec = get_spec("classification", "xgboost_clf")
+            xgb_clf_trials_df: pd.DataFrame | None = None
+            xgb_clf_tuning_sum: dict[str, Any] | None = None
+            xgb_clf_out_dir = cfg_path("outputs") / "classification" / "xgboost_clf"
+            clf_stage2_csv = xgb_clf_out_dir / "stage2_tuning_results.csv"
+            if clf_stage2_csv.exists():
+                raw_trials = pd.read_csv(clf_stage2_csv)
+                p_cols = [c for c in raw_trials.columns if c.startswith("param_")]
+                xgb_clf_trials_df = raw_trials[p_cols].copy()
+                if "best_n_estimators" in raw_trials.columns:
+                    xgb_clf_trials_df["param_n_estimators"] = raw_trials["best_n_estimators"]
+                xgb_clf_trials_df["mean_test_score"] = raw_trials["oof_f1"].astype(float)
+                xgb_clf_trials_df["std_test_score"] = raw_trials.get("cv_f1_050_std", 0.0)
+                xgb_clf_trials_df["mean_fit_time"] = raw_trials.get("duration_s", 0.0)
+                xgb_clf_trials_df["rank_test_score"] = raw_trials["rank"].astype(int)
+                xgb_clf_tuning_sum = {
+                    "method": "optuna",
+                    "scoring": xgb_clf_spec.default_scoring,
+                    "cv_folds": 5,
+                    "n_candidates": int(len(xgb_clf_trials_df)),
+                    "best_cv_score": float(xgb_clf_trials_df["mean_test_score"].max()),
+                    "best_params": dict(xgb_clf_spec.tuned_params),
+                    "search_space": xgb_clf_spec.search_space,
+                }
+            c_xgb1 = train_supervised_model(
+                "classification",
+                "xgboost_clf",
+                mode="tuned_preset",
+                tune_threshold=False,
+                variant_override="tuned",
+                evaluate_test=True,
+                store=store,
+                tuning_results_override=xgb_clf_trials_df,
+                tuning_summary_override=xgb_clf_tuning_sum,
+            )
+            built.append(c_xgb1.card.bundle_id)
+
+        # 2c. Classification (src/classification/mlp.py): baseline + tuned + tuned_pca90 + tuned_lda
+        bump("MLP Classifier: baseline (hidden=(100,), relu, thr=0.50)")
+        if not _exists("classification/mlp_clf/baseline"):
+            c_mlp0 = train_supervised_model(
+                "classification",
+                "mlp_clf",
+                mode="baseline",
+                cv_folds=5,
+                tune_threshold=False,
+                evaluate_test=True,
+                variant_override="baseline",
+                store=store,
+            )
+            built.append(c_mlp0.card.bundle_id)
+
+        bump("MLP Classifier: tuned (random search)" if run_grid_search else "MLP Classifier: tuned (preset)")
+        if not _exists("classification/mlp_clf/tuned"):
+            if run_grid_search:
+                b_mlp1 = train_supervised_model(
+                    "classification",
+                    "mlp_clf",
+                    mode="tune",
+                    search_method="random",
+                    n_iter=12,
+                    cv_folds=5,
+                    tune_threshold=True,
+                    evaluate_test=True,
+                    variant_override="tuned",
+                    store=store,
+                )
+            else:
+                b_mlp1 = train_supervised_model(
+                    "classification",
+                    "mlp_clf",
+                    mode="tuned_preset",
+                    cv_folds=5,
+                    tune_threshold=False,
+                    evaluate_test=True,
+                    variant_override="tuned",
+                    store=store,
+                )
+            built.append(b_mlp1.card.bundle_id)
+            best_mlp_params = dict(b_mlp1.card.params)
+        else:
+            try:
+                best_mlp_params = dict(store.get_bundle("classification/mlp_clf/tuned").card.params)
+            except KeyError:
+                best_mlp_params = dict(get_spec("classification", "mlp_clf").tuned_params)
+
+        bump("MLP Classifier: tuned_pca90 (PCA 90% variance projection)")
+        if not _exists("classification/mlp_clf/tuned_pca90"):
+            c_mlp_pca = train_supervised_model(
+                "classification",
+                "mlp_clf",
+                mode="custom",
+                custom_params=dict(best_mlp_params),
+                feature_space="pca",
+                pca_components=0.90,
+                cv_folds=5,
+                tune_threshold=True,
+                evaluate_test=False,
+                variant_override="tuned_pca90",
+                store=store,
+            )
+            built.append(c_mlp_pca.card.bundle_id)
+
+        bump("MLP Classifier: tuned_lda (1D LDA projection)")
+        if not _exists("classification/mlp_clf/tuned_lda"):
+            c_mlp_lda = train_supervised_model(
+                "classification",
+                "mlp_clf",
+                mode="custom",
+                custom_params=dict(best_mlp_params),
+                feature_space="lda",
+                cv_folds=5,
+                tune_threshold=True,
+                evaluate_test=False,
+                variant_override="tuned_lda",
+                store=store,
+            )
+            built.append(c_mlp_lda.card.bundle_id)
+
     # 3. Clustering (src/clustering/k_means/learn.py): baseline_nopca + baseline_pca90 (k=3)
     bump("K-Means Clustering: baseline_nopca (k=3, --pca none)")
     if not _exists("clustering/kmeans/baseline_nopca"):
@@ -914,10 +1214,58 @@ def build_official_artifacts(
         )
         built.append(k_pca.card.bundle_id)
 
+    # 3b. Clustering (src/clustering/agglomerative/): baseline & tuned (no-PCA and PCA 90%)
+    if not core_only:
+        bump("Agglomerative Clustering: baseline_nopca (k=3, ward/euclidean)")
+        if not _exists("clustering/agglomerative/baseline_nopca"):
+            a_b0 = train_clustering_model(
+                "agglomerative",
+                mode="baseline",
+                feature_space="original",
+                variant_override="baseline_nopca",
+                store=store,
+            )
+            built.append(a_b0.card.bundle_id)
+
+        bump("Agglomerative Clustering: baseline_pca90 (k=3, ward/euclidean, PCA 90%)")
+        if not _exists("clustering/agglomerative/baseline_pca90"):
+            a_bp = train_clustering_model(
+                "agglomerative",
+                mode="baseline",
+                feature_space="pca",
+                pca_components=0.90,
+                variant_override="baseline_pca90",
+                store=store,
+            )
+            built.append(a_bp.card.bundle_id)
+
+        bump("Agglomerative Clustering: tuned_nopca (Silhouette optimization)")
+        if not _exists("clustering/agglomerative/tuned_nopca"):
+            a_t0 = train_clustering_model(
+                "agglomerative",
+                mode="tune" if run_grid_search else "tuned_preset",
+                feature_space="original",
+                variant_override="tuned_nopca",
+                store=store,
+            )
+            built.append(a_t0.card.bundle_id)
+
+        bump("Agglomerative Clustering: tuned_pca90 (Silhouette optimization, PCA 90%)")
+        if not _exists("clustering/agglomerative/tuned_pca90"):
+            a_tp = train_clustering_model(
+                "agglomerative",
+                mode="tune" if run_grid_search else "tuned_preset",
+                feature_space="pca",
+                pca_components=0.90,
+                variant_override="tuned_pca90",
+                store=store,
+            )
+            built.append(a_tp.card.bundle_id)
+
     # Set the canonical repo-selected variant per task as deployed
     deployed_targets = {
-        "regression": "regression/linear_regression/variant_selected",
-        "classification": "classification/gaussian_nb/tuned",
+        "regression": "regression/xgboost_reg/tuned",
+        "classification": "classification/xgboost_clf/tuned",
         "clustering": "clustering/kmeans/baseline_pca90",
     }
     for task_name, bid in deployed_targets.items():

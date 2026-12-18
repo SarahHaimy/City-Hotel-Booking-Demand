@@ -211,3 +211,119 @@ def test_interactive_evaluate_requires_run_name():
         "evaluate", "--task", "regression", "--model", "linear_regression",
         "--run-name", "run_42", "--split", "test",
     ]]
+
+
+def test_cli_xgboost_alias_and_optuna_tune(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import src.training.service as svc_mod
+    from src.training.service import prepare_user_splits
+
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    monkeypatch.setattr(cli_mod, "get_store", lambda: store)
+
+    csv_path = _synthetic_csv(tmp_path, n=150)
+    tr, va, te, _ = prepare_user_splits(pd.read_csv(csv_path), task="regression", apply_cleaning=False)
+    monkeypatch.setattr(svc_mod, "ensure_task_splits", lambda _task: (tr, va, te))
+
+    xgb_spec = get_spec("regression", "xgboost_reg")
+    monkeypatch.setattr(
+        xgb_spec,
+        "search_space",
+        {
+            "regressor__regressor__max_depth": [3, 5],
+            "regressor__regressor__n_estimators": [20, 30],
+        },
+    )
+
+    rc = cli_mod.main([
+        "tune", "--task", "regression", "--model", "xgboost",
+        "--method", "optuna", "--cv", "3", "--n-iter", "3",
+        "--run-name", "xgb_optuna_cli",
+    ])
+    assert rc == 0
+    bundles = store.list_bundles(task="regression", model_id="xgboost_reg")
+    assert len(bundles) == 1
+    assert bundles[0].card.variant == "xgb_optuna_cli"
+    assert bundles[0].card.tuning_summary["method"] == "optuna"
+    trials = bundles[0].read_csv("tuning_results.csv")
+    assert trials is not None and len(trials) == 3
+
+
+def test_cli_xgboost_clf_alias_and_optuna_tune(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import src.training.service as svc_mod
+    from src.training.service import prepare_user_splits
+
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    monkeypatch.setattr(cli_mod, "get_store", lambda: store)
+
+    csv_path = _synthetic_csv(tmp_path, n=160)
+    tr, va, te, _ = prepare_user_splits(pd.read_csv(csv_path), task="classification", apply_cleaning=False)
+    monkeypatch.setattr(svc_mod, "ensure_task_splits", lambda _task: (tr, va, te))
+
+    xgb_clf_spec = get_spec("classification", "xgboost_clf")
+    opts = validate_model_options(xgb_clf_spec, {"calibrate": True, "threshold": 0.35})
+    assert opts["calibrate"] is True and opts["threshold"] == 0.35
+
+    monkeypatch.setattr(
+        xgb_clf_spec,
+        "search_space",
+        {
+            "classifier__max_depth": [3, 5],
+            "classifier__n_estimators": [20, 30],
+        },
+    )
+
+    rc = cli_mod.main([
+        "tune", "--task", "classification", "--model", "xgboost",
+        "--method", "optuna", "--cv", "3", "--n-iter", "3",
+        "--run-name", "xgb_clf_optuna_cli",
+    ])
+    assert rc == 0
+    bundles = store.list_bundles(task="classification", model_id="xgboost_clf")
+    assert len(bundles) == 1
+    assert bundles[0].card.variant == "xgb_clf_optuna_cli"
+    assert bundles[0].card.tuning_summary["method"] == "optuna"
+    trials = bundles[0].read_csv("tuning_results.csv")
+    assert trials is not None and len(trials) == 3
+
+
+def test_cli_elastic_net_options_aliases_and_conflicts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    monkeypatch.setattr(cli_mod, "get_store", lambda: store)
+    csv_path = _synthetic_csv(tmp_path, n=180)
+
+    lr_spec = get_spec("regression", "linear_regression")
+    en_spec = get_spec("regression", "elastic_net")
+
+    # Cross-model option conflicts
+    with pytest.raises(ValueError, match="not supported for model 'linear_regression'"):
+        validate_model_options(lr_spec, {"alpha": 0.01})
+    with pytest.raises(ValueError, match="not supported for model 'elastic_net'"):
+        validate_model_options(en_spec, {"variants": True})
+
+    # Invalid ElasticNet hyperparameter value returns CLI exit code 2
+    rc_invalid = cli_mod.main([
+        "train", "--task", "regression", "--model", "elastic_net",
+        "--l1-ratio", "1.5", "--data", str(csv_path),
+    ])
+    assert rc_invalid == 2
+
+    # Valid alias ('enet') + model-specific options
+    rc_train = cli_mod.main([
+        "train", "--task", "regression", "--model", "enet",
+        "--alpha", "0.005", "--l1-ratio", "0.7", "--agent-min-freq", "5",
+        "--run-name", "enet_custom", "--data", str(csv_path),
+    ])
+    assert rc_train == 0
+    bundles = store.list_bundles(task="regression", model_id="elastic_net")
+    assert len(bundles) == 1
+    assert bundles[0].card.variant == "enet_custom"
+    assert bundles[0].card.params["alpha"] == pytest.approx(0.005)
+    assert bundles[0].card.params["l1_ratio"] == pytest.approx(0.7)
+    assert bundles[0].card.params["agent_min_frequency"] == 5
+
+    # Evaluate via another alias ('elasticnet')
+    rc_eval = cli_mod.main([
+        "evaluate", "--task", "regression", "--model", "elasticnet",
+        "--run-name", "enet_custom", "--data", str(csv_path),
+    ])
+    assert rc_eval == 0
