@@ -1,4 +1,11 @@
 
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import pandas as pd
 
 from src.classification.bayes_preprocessing import prepare_bayes_features
@@ -9,8 +16,8 @@ from sklearn.metrics import (
 )
 
 # 1. Load the same training and validation datasets
-train = pd.read_csv("data/bayes/train.csv")
-val = pd.read_csv("data/bayes/val.csv")
+train = pd.read_csv(ROOT / "data" / "bayes" / "train.csv")
+val = pd.read_csv(ROOT / "data" / "bayes" / "val.csv")
 
 # 2. Apply our shared preprocessing
 X_train_ready, X_val_ready, y_train, y_val, encoder = prepare_bayes_features(train, val)

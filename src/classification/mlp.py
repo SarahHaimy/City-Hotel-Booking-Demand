@@ -7,9 +7,10 @@ Pipeline (all steps fitted on training data only, also inside every CV fold):
 
     sanitize -> preprocess (impute + StandardScaler + OneHot) -> [pca | lda] -> classifier (MLP)
 
-    python main.py train --task classification --model mlp --mode baseline
-    python main.py tune  --task classification --model mlp --n-iter 12
-    python main.py train --task classification --model mlp --mode tuned_preset --feature-space pca
+    python main.py train --task classification --model mlp_clf --mode baseline
+    python main.py tune  --task classification --model mlp_clf --n-iter 12
+    python main.py train --task classification --model mlp_clf --mode tuned_preset --feature-space pca
+    # Note: `--model mlp` also works as an alias for `mlp_clf`.
 """
 from __future__ import annotations
 
@@ -121,7 +122,7 @@ TUNED_PRESET: dict[str, Any] = {
     "learning_rate_init": 1e-3,
     "batch_size": 256,
     "max_iter": MAX_ITER,
-    "threshold": 0.50,
+    "threshold": 0.25,
 }
 
 register_model(

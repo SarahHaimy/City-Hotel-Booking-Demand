@@ -1,6 +1,7 @@
 """PCA & LDA Dimensionality Reduction page — scree variance, loadings, with/without PCA, and Original vs PCA vs LDA."""
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
 from app.cache import get_cached_store, get_experiments_df, get_pca_lda_data
@@ -14,6 +15,38 @@ from src.evaluation.figures import (
     fig_pca_scree,
     fig_roc_curves,
 )
+
+
+def _pick_space_representatives(df: pd.DataFrame, metric: str, hib: bool) -> pd.DataFrame:
+    """Select at most one representative row per `(model_id, feature_space)`."""
+    if df.empty:
+        return df
+
+    def _variant_priority(v: str) -> int:
+        if v in ("tuned", "rf_tuned", "tuned_pca90", "rf_tuned_pca90", "tuned_lda", "tuned_nopca") or v.startswith("tuned_"):
+            return 0
+        if v == "variant_selected":
+            return 1
+        if v == "calibrated":
+            return 2
+        if v.startswith("gnb_comparison_"):
+            return 3
+        if v in ("baseline", "rf_baseline", "baseline_pca90", "baseline_nopca") or v.startswith("baseline"):
+            return 4
+        return 5
+
+    work = df.copy()
+    work["_src_rank"] = (work["source"].astype(str) != "project").astype(int) if "source" in work.columns else 0
+    work["_var_rank"] = work["variant"].astype(str).map(_variant_priority)
+    if metric in work.columns:
+        num_m = pd.to_numeric(work[metric], errors="coerce")
+        work["_metric_sort"] = (-num_m if hib else num_m).fillna(float("inf"))
+    else:
+        work["_metric_sort"] = 0.0
+
+    work = work.sort_values(["_src_rank", "_var_rank", "_metric_sort"], ascending=[True, True, True])
+    dedup = work.groupby(["model_id", "feature_space"], as_index=False, sort=False).first()
+    return dedup.drop(columns=["_src_rank", "_var_rank", "_metric_sort"], errors="ignore")
 
 
 def _render() -> None:
@@ -64,8 +97,8 @@ def _render() -> None:
         df_clu = get_experiments_df(cache_token(), task="clustering", split="train")
         if not df_clu.empty and set(df_clu["feature_space"]) >= {"original", "pca"}:
             section_header(
-                "Implemented K-Means Clustering: Original Space vs PCA 90%",
-                "Comparison between `baseline_nopca` (all standardized engineered features) and `baseline_pca90` (7 principal components).",
+                "Clustering: Original Space vs PCA 90%",
+                "Comparison between original standardized space (nopca) and PCA-90% variance retention across implemented clustering algorithms.",
                 kicker="Unsupervised PCA Impact",
             )
             clu_sub = df_clu[df_clu["variant"].isin(["baseline_nopca", "baseline_pca90"])].copy()
@@ -88,6 +121,7 @@ def _render() -> None:
                 df_t["model_id"].isin(pca_models)
                 & (df_t["feature_space"].isin(["original", "pca"]))
             ].copy()
+            sub = _pick_space_representatives(sub, metric, hib)
             if not sub.empty:
                 any_sup_pca = True
                 section_header(f"{tname.title()} ({metric})", kicker="Supervised PCA Impact")
@@ -116,6 +150,7 @@ def _render() -> None:
         if has_lda:
             lda_models = set(df_clf[df_clf["feature_space"] == "lda"]["model_id"].unique())
             comp = df_clf[df_clf["model_id"].isin(lda_models)].copy()
+            comp = _pick_space_representatives(comp, "F1", True)
             if not comp.empty:
                 comp["variant"] = comp["feature_space"].str.upper()
                 c1, c2 = st.columns(2)

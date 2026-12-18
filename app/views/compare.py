@@ -82,8 +82,18 @@ def _render() -> None:
         if cross_rows:
             st.dataframe(pd.DataFrame(cross_rows), width="stretch", hide_index=True)
 
+    basket = list(st.session_state.get("compare_basket", []))
+    basket_only = False
+
     with glass_container("reeded"):
         st.markdown('<div class="section-kicker">Comparison Scope & Filters</div>', unsafe_allow_html=True)
+        if basket:
+            b1, b2, b3 = st.columns([2.4, 1.4, 1.0], vertical_alignment="center")
+            b1.markdown(f"**Comparison Basket:** `{len(basket)}` bundle(s) pinned")
+            basket_only = b2.checkbox("Compare Basket Only", key="cmp_basket_only")
+            if b3.button("Clear Basket", key="cmp_basket_clear", icon=":material/delete_sweep:", width="stretch"):
+                st.session_state["compare_basket"] = []
+                st.rerun()
         f1, f2, f3, f4, f5 = st.columns([1.3, 1.2, 1.2, 1.2, 1.2])
         with f1:
             task = st.selectbox(
@@ -133,9 +143,20 @@ def _render() -> None:
         picked_models = st.multiselect("Filter Model Families", options=all_models, default=all_models, key="cmp_models")
 
     work = work[work["display_name"].isin(picked_models)]
+    if basket_only and basket:
+        work = work[work["bundle_id"].isin(basket)]
 
     if work.empty:
-        st.info("No runs match the active filters.", icon=":material/info:")
+        if basket_only and basket:
+            basket_tasks = sorted(df_all[df_all["bundle_id"].isin(basket)]["task"].dropna().unique().tolist())
+            tasks_txt = ", ".join(t.title() for t in basket_tasks) if basket_tasks else "another task"
+            st.info(
+                f"None of the {len(basket)} bundle(s) in `compare_basket` match the active `{task.title()}` scope. "
+                f"Basket bundle(s) belong to: **{tasks_txt}**.",
+                icon=":material/info:",
+            )
+        else:
+            st.info("No runs match the active filters.", icon=":material/info:")
         return
 
     hib = bool(METRIC_META.get(primary_metric, {}).get("higher_is_better", True))

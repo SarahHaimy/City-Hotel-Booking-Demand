@@ -7,6 +7,7 @@ from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.model_selection import GridSearchCV, KFold, RandomizedSearchCV, StratifiedKFold, cross_val_score
 
 from src.config import SEED
@@ -16,6 +17,25 @@ from src.registry.specs import FeatureSpace, ModelSpec
 
 def _is_pipeline_param_grid(search_space: dict[str, list[Any]]) -> bool:
     return any("__" in k for k in search_space)
+
+
+def _remap_search_space_for_pipeline(pipe: Any, space: dict[str, list[Any]]) -> dict[str, list[Any]]:
+    """Remap `classifier__*` keys to `classifier__estimator__*` when wrapped in CalibratedClassifierCV."""
+    if not hasattr(pipe, "named_steps"):
+        return dict(space)
+    clf = pipe.named_steps.get("classifier")
+    if not isinstance(clf, CalibratedClassifierCV):
+        return dict(space)
+    valid_params = pipe.get_params(deep=True)
+    remapped: dict[str, list[Any]] = {}
+    for k, v in space.items():
+        if k.startswith("classifier__") and not k.startswith("classifier__estimator__") and k not in valid_params:
+            candidate = "classifier__estimator__" + k[len("classifier__"):]
+            if candidate in valid_params:
+                remapped[candidate] = v
+                continue
+        remapped[k] = v
+    return remapped
 
 
 def _run_optuna_supervised_search(
@@ -37,6 +57,9 @@ def _run_optuna_supervised_search(
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     is_pipe_grid = _is_pipeline_param_grid(space)
+    if is_pipe_grid:
+        template_pipe = spec.build_pipeline(base, feature_space, n_components)
+        space = _remap_search_space_for_pipeline(template_pipe, space)
     n_trials = max(1, int(n_iter))
     trial_rows: list[dict[str, Any]] = []
 
@@ -210,6 +233,7 @@ def run_supervised_search(
 
     # Case B: estimator parameter grid via sklearn GridSearchCV / RandomizedSearchCV
     est = spec.build_pipeline(base, feature_space, n_components)
+    space = _remap_search_space_for_pipeline(est, space)
     total_grid = int(np.prod([len(v) for v in space.values()])) if space else 1
     if method == "grid" or total_grid <= n_iter:
         searcher: Any = GridSearchCV(

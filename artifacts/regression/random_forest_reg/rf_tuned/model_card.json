@@ -70,13 +70,21 @@
       "n_rows": 7848
     },
     "cv": {
-      "RMSE_mean": 16.08937472708203,
-      "RMSE_std": 0.22603357188869122,
-      "folds": 2
+      "RMSE_mean": 15.644939750186333,
+      "RMSE_std": 0.14253793522914435,
+      "folds": 3
+    },
+    "test": {
+      "MAE": 8.013584923735825,
+      "MSE": 217.44680881920223,
+      "RMSE": 14.746077743562939,
+      "MedAE": 4.240074999999905,
+      "R2": 0.8645022560598392,
+      "n_rows": 7848
     }
   },
   "tuning_summary": null,
-  "train_time_s": 81.6392,
+  "train_time_s": 33.5042,
   "n_train_rows": 36622,
   "n_features_out": 96,
   "sampling_info": null,
@@ -93,8 +101,8 @@
   "notes": "",
   "seed": 42,
   "sklearn_version": "1.9.1",
-  "python_version": "3.13.17",
-  "git_commit": "b2d055a",
-  "created_at": "2026-12-13T16:37:26.968831+00:00",
+  "python_version": "3.13.5",
+  "git_commit": "eec51ac",
+  "created_at": "2026-12-18T03:13:45.654761+00:00",
   "schema_version": 1
 }

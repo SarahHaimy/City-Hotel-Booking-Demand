@@ -5,8 +5,8 @@
 From the repository root in PowerShell, using the project's virtual environment:
 
 ```powershell
-.\venv\Scripts\python.exe -m src.regression.random_forest.experiment
-.\venv\Scripts\python.exe -m src.regression.random_forest.experiment --final
+.\.venv\Scripts\python.exe -m src.regression.random_forest.experiment
+.\.venv\Scripts\python.exe -m src.regression.random_forest.experiment --final
 ```
 
 The first command fits and saves three runs using the shared positive-ADR training

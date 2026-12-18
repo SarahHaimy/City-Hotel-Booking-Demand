@@ -4,8 +4,8 @@
 1. Activate virtual environment: `source .venv/bin/activate`
 2. Verify all official artifacts are present locally:
    ```bash
-   python main.py evaluate --task regression --model all
-   python main.py evaluate --task classification --model all
+   python main.py evaluate --task regression --model all --run-name all
+   python main.py evaluate --task classification --model all --run-name all
    ```
    *(If cloning fresh from the submitted ZIP where `.joblib` files are excluded per Spec §17, run `python main.py build-artifacts` once before the demo.)*
 3. Launch the Streamlit ML Studio:
@@ -29,8 +29,8 @@
    - Open **Compare Models**: show the executive text summary, color-highlighted multi-metric leaderboard, baseline-to-tuned dumbbell chart, training-time vs accuracy scatter, and overlaid ROC / PR / calibration curves.
    - Open **Hyperparameter Tuning Lab**: show documented search spaces, parallel-coordinates trial plots, and best configurations.
 5. **Clustering & PCA/LDA Analysis (1.5 min)**
-   - Open **Clustering & Personas**: compare K-Means, GMM, Agglomerative Hierarchical (with Ward dendrogram and documented 6,000-row representative sampling), and DBSCAN; walk through the 2D PCA projection and guest persona cards.
-   - Open **PCA & LDA Analysis**: justify the 90% variance threshold (`7` PCs for clustering, `19` PCs for classification) and compare Original vs PCA vs 1D LDA projections.
+   - Open **Clustering & Personas**: compare K-Means and Agglomerative Hierarchical (with Ward dendrogram and documented 6,000-row representative sampling); walk through the 2D PCA projection and guest persona cards.
+   - Open **PCA & LDA Analysis**: justify the 90% variance threshold (`7` PCs for clustering, `15` PCs for classification) and compare Original vs PCA vs 1D LDA projections.
 6. **Live Inference, Batch Evaluation & Custom Training (2.5 min)**
    - Open **Predict Single Booking**: pick presets or adjust `LeadTime`, view instant ADR + cancellation risk + cluster persona, cross-model consensus table, and What-If sensitivity curves.
    - Open **Batch Predict & Evaluate**: click **📄 Labeled (250)** (or upload a CSV) to run batch predictions and ground-truth evaluation with shift detection.

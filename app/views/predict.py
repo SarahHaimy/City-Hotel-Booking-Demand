@@ -18,7 +18,11 @@ from src.inference.predict import (
 
 def _bundle_selector(label: str, task: str, key: str, only_predict_new: bool = False) -> str | None:
     store = get_cached_store()
-    bundles = [b for b in store.list_bundles(task=task) if (not only_predict_new or b.card.supports_predict_new)]
+    bundles = [
+        b
+        for b in store.list_bundles(task=task)
+        if (not only_predict_new or b.card.supports_predict_new) and b.has_pipeline
+    ]
     if not bundles:
         st.caption(f"No `{task}` bundles available.")
         return None
