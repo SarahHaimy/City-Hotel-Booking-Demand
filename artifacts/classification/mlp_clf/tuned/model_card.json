@@ -1,0 +1,185 @@
+{
+  "bundle_id": "classification/mlp_clf/tuned",
+  "model_id": "mlp_clf",
+  "task": "classification",
+  "variant": "tuned",
+  "display_name": "Neural Network (MLP)",
+  "family": "neural_net",
+  "source": "project",
+  "run_name": "Neural Network (MLP) (tuned)",
+  "track_origin": "milestone_2_suite",
+  "is_deployed": false,
+  "selection_criterion": "Highest val F1",
+  "params": {
+    "hidden_layer_sizes": [
+      128,
+      64,
+      32
+    ],
+    "activation": "tanh",
+    "alpha": 1e-05,
+    "learning_rate_init": 0.001,
+    "batch_size": 256,
+    "max_iter": 500,
+    "threshold": 0.5
+  },
+  "feature_space": "original",
+  "pca_info": {
+    "requested_components": null
+  },
+  "inputs": [
+    "LeadTime",
+    "ArrivalDateMonth",
+    "StaysInWeekNights",
+    "StaysInWeekendNights",
+    "Adults",
+    "Children",
+    "ReservedRoomType",
+    "Meal",
+    "MarketSegment",
+    "IsRepeatedGuest",
+    "PreviousCancellations",
+    "PreviousBookingsNotCanceled",
+    "CustomerType"
+  ],
+  "forbidden_checked": [
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate",
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "DepositType"
+  ],
+  "preprocessing_steps": [
+    "sanitize",
+    "preprocess",
+    "classifier"
+  ],
+  "target": "IsCanceled",
+  "threshold": 0.25,
+  "supports_proba": true,
+  "supports_predict_new": true,
+  "metrics": {
+    "val": {
+      "Accuracy": 0.6373420097609811,
+      "Precision": 0.443424374569658,
+      "Recall": 0.8033264033264034,
+      "F1": 0.5714285714285714,
+      "threshold": 0.25,
+      "TN": 3161,
+      "FP": 2425,
+      "FN": 473,
+      "TP": 1932,
+      "n_rows": 7991,
+      "ROC_AUC": 0.7481371233250933,
+      "PR_AUC": 0.5743604518671155,
+      "Brier": 0.17455554090954914
+    },
+    "cv": {
+      "F1_mean": 0.3851666369867309,
+      "F1_std": 0.02224588778672012,
+      "folds": 5
+    },
+    "test": {
+      "Accuracy": 0.6285821549242898,
+      "Precision": 0.4353913243057149,
+      "Recall": 0.7887733887733888,
+      "F1": 0.5610766045548654,
+      "threshold": 0.25,
+      "TN": 3126,
+      "FP": 2460,
+      "FN": 508,
+      "TP": 1897,
+      "n_rows": 7991,
+      "ROC_AUC": 0.741889435498458,
+      "PR_AUC": 0.5787205676725504,
+      "Brier": 0.1750725841794606
+    }
+  },
+  "tuning_summary": {
+    "method": "random",
+    "scoring": "f1",
+    "cv_folds": 5,
+    "n_candidates": 12,
+    "best_cv_score": 0.3851666369867309,
+    "best_params": {
+      "hidden_layer_sizes": [
+        128,
+        64,
+        32
+      ],
+      "activation": "tanh",
+      "alpha": 1e-05,
+      "learning_rate_init": 0.001,
+      "batch_size": 256,
+      "max_iter": 500,
+      "threshold": 0.5
+    },
+    "search_space": {
+      "classifier__hidden_layer_sizes": [
+        [
+          64
+        ],
+        [
+          128
+        ],
+        [
+          64,
+          32
+        ],
+        [
+          128,
+          64
+        ],
+        [
+          128,
+          64,
+          32
+        ]
+      ],
+      "classifier__activation": [
+        "relu",
+        "tanh"
+      ],
+      "classifier__alpha": [
+        1e-05,
+        0.0001,
+        0.001,
+        0.01
+      ],
+      "classifier__learning_rate_init": [
+        0.0005,
+        0.001,
+        0.005,
+        0.01
+      ],
+      "classifier__batch_size": [
+        128,
+        256,
+        512
+      ]
+    }
+  },
+  "train_time_s": 265.2915,
+  "n_train_rows": 37289,
+  "n_features_out": 43,
+  "sampling_info": null,
+  "data_version": {
+    "dataset_name": "H2 City Hotel (official splits)",
+    "split_dir": "data\\bayes",
+    "sha256_train": "9e7cbc56f0291737",
+    "cleaning_flags": {
+      "drop_zero_adr": false,
+      "drop_company": true,
+      "keep_zero_nights": true
+    }
+  },
+  "notes": "",
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.13.14",
+  "git_commit": "20e6691",
+  "created_at": "2026-12-18T16:28:41.871184+00:00",
+  "schema_version": 1
+}

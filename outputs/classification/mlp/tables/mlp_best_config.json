@@ -1,0 +1,64 @@
+{
+  "method": "random",
+  "scoring": "f1",
+  "cv_folds": 5,
+  "n_candidates": 12,
+  "best_cv_score": 0.3851666369867309,
+  "best_params": {
+    "hidden_layer_sizes": [
+      128,
+      64,
+      32
+    ],
+    "activation": "tanh",
+    "alpha": 1e-05,
+    "learning_rate_init": 0.001,
+    "batch_size": 256,
+    "max_iter": 500,
+    "threshold": 0.5
+  },
+  "search_space": {
+    "classifier__hidden_layer_sizes": [
+      [
+        64
+      ],
+      [
+        128
+      ],
+      [
+        64,
+        32
+      ],
+      [
+        128,
+        64
+      ],
+      [
+        128,
+        64,
+        32
+      ]
+    ],
+    "classifier__activation": [
+      "relu",
+      "tanh"
+    ],
+    "classifier__alpha": [
+      1e-05,
+      0.0001,
+      0.001,
+      0.01
+    ],
+    "classifier__learning_rate_init": [
+      0.0005,
+      0.001,
+      0.005,
+      0.01
+    ],
+    "classifier__batch_size": [
+      128,
+      256,
+      512
+    ]
+  }
+}
