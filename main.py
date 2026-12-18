@@ -36,6 +36,7 @@ from src.data.schema import BOOKING_PRESETS  # noqa: E402
 from src.data.validation import ensure_task_splits, load_uploaded_table  # noqa: E402
 from src.evaluation.metrics import TASK_METRICS  # noqa: E402
 from src.inference.predict import predict_batch_dataframe, predict_single_booking  # noqa: E402
+from src.regression.elasticNet.elastic_net import ElasticNetConfig  # noqa: E402
 from src.regression.models import run_linear_regression_variants  # noqa: E402
 from src.registry.artifacts import get_store  # noqa: E402
 from src.registry.registry import get_spec, list_specs  # noqa: E402
@@ -57,6 +58,9 @@ MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("regression", "knn"): "knn_reg",
     ("regression", "mlp"): "mlp_reg",
     ("regression", "ols"): "linear_regression",
+    ("regression", "elasticnet"): "elastic_net",
+    ("regression", "elastic-net"): "elastic_net",
+    ("regression", "enet"): "elastic_net",
     ("classification", "random_forest"): "random_forest_clf",
     ("classification", "rf"): "random_forest_clf",
     ("classification", "xgboost"): "xgboost_clf",
@@ -115,6 +119,9 @@ def cmd_train(args: argparse.Namespace) -> int:
         "variants": getattr(args, "variants", False),
         "with_optional": getattr(args, "with_optional", False),
         "tol": getattr(args, "tol", None),
+        "alpha": getattr(args, "alpha", None),
+        "l1_ratio": getattr(args, "l1_ratio", None),
+        "agent_min_freq": getattr(args, "agent_min_freq", None),
         "calibrate": getattr(args, "calibrate", False),
         "var_smoothing": getattr(args, "var_smoothing", None),
         "threshold": getattr(args, "threshold", None),
@@ -161,6 +168,23 @@ def cmd_train(args: argparse.Namespace) -> int:
         eff_mode = "custom"
         custom_params = winning_params
         splits_arg = (tr_v, va_v, te_v)
+    elif mid == "elastic_net" and any(
+        provided_opts[k] is not None for k in ("alpha", "l1_ratio", "agent_min_freq")
+    ):
+        base_p = dict(spec.tuned_params if args.mode == "tuned_preset" else spec.baseline_params)
+        if provided_opts["alpha"] is not None:
+            base_p["alpha"] = float(provided_opts["alpha"])
+        if provided_opts["l1_ratio"] is not None:
+            base_p["l1_ratio"] = float(provided_opts["l1_ratio"])
+        if provided_opts["agent_min_freq"] is not None:
+            base_p["agent_min_frequency"] = int(provided_opts["agent_min_freq"])
+        try:
+            ElasticNetConfig.from_params(base_p)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+        eff_mode = "custom"
+        custom_params = base_p
     elif mid in ("gaussian_nb", "xgboost_clf") and any(
         provided_opts[k] not in (None, False) for k in ("calibrate", "var_smoothing", "threshold")
     ):
@@ -414,6 +438,9 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--variants", action="store_true", default=False, help="[linear_regression] Run 5-stage ablation variant tests and fit winning config")
     tr.add_argument("--with-optional", action="store_true", default=False, help="[linear_regression] Include Test 6 (night features) with --variants")
     tr.add_argument("--tol", type=float, default=None, help="[linear_regression] Relative RMSE tolerance for --variants (default 0.005)")
+    tr.add_argument("--alpha", type=float, default=None, help="[elastic_net] Override regularization strength alpha (> 0)")
+    tr.add_argument("--l1-ratio", type=float, default=None, help="[elastic_net] Override L1/L2 mixing ratio in (0, 1]")
+    tr.add_argument("--agent-min-freq", type=int, default=None, help="[elastic_net] Override Agent one-hot min_frequency (>= 1)")
     tr.add_argument("--calibrate", action="store_true", default=False, help="[gaussian_nb, decision_tree, xgboost_clf] Wrap classifier in 5-fold Sigmoid calibration")
     tr.add_argument("--var-smoothing", type=float, default=None, help="[gaussian_nb] Override var_smoothing")
     tr.add_argument("--threshold", type=float, default=None, help="[gaussian_nb, decision_tree, xgboost_clf] Override decision threshold")

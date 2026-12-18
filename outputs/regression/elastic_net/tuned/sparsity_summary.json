@@ -1,0 +1,12 @@
+{
+  "n_features": 260,
+  "n_nonzero": 240,
+  "n_zero": 20,
+  "sparsity_pct": 7.69,
+  "l1_norm": 33.714509611738876,
+  "l2_norm": 3.118181161569312,
+  "intercept": 4.5307757749490065,
+  "alpha": 2e-05,
+  "l1_ratio": 0.05,
+  "n_iter": 15000
+}
