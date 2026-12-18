@@ -1,0 +1,102 @@
+{
+  "bundle_id": "clustering/agglomerative/baseline_nopca",
+  "model_id": "agglomerative",
+  "task": "clustering",
+  "variant": "baseline_nopca",
+  "display_name": "Agglomerative Hierarchical Clustering",
+  "family": "hierarchical",
+  "source": "project",
+  "run_name": "baseline_nopca",
+  "track_origin": "milestone_2_suite",
+  "is_deployed": false,
+  "selection_criterion": "Highest internal Silhouette score (unsupervised)",
+  "params": {
+    "n_clusters": 3,
+    "linkage": "ward",
+    "metric": "euclidean"
+  },
+  "feature_space": "original",
+  "pca_info": {
+    "requested_components": null
+  },
+  "inputs": [
+    "LeadTime",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "ADR",
+    "RequiredCarParkingSpaces",
+    "TotalOfSpecialRequests",
+    "IsRepeatedGuest",
+    "MarketSegment",
+    "CustomerType",
+    "Meal"
+  ],
+  "forbidden_checked": [
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "DepositType",
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate"
+  ],
+  "preprocessing_steps": [
+    "engineer",
+    "prep",
+    "clusterer"
+  ],
+  "target": null,
+  "threshold": null,
+  "supports_proba": false,
+  "supports_predict_new": false,
+  "metrics": {
+    "train": {
+      "n_clusters": 3,
+      "n_rows": 6000,
+      "noise_count": 0,
+      "noise_pct": 0.0,
+      "cluster_sizes": [
+        1605,
+        2288,
+        2107
+      ],
+      "cluster_size_map": {
+        "0": 1605,
+        "1": 2288,
+        "2": 2107
+      },
+      "min_cluster_pct": 0.2675,
+      "silhouette": 0.14485422743724247,
+      "davies_bouldin": 2.0625592080761592,
+      "calinski_harabasz": 945.207063449328
+    }
+  },
+  "tuning_summary": null,
+  "train_time_s": 1.921,
+  "n_train_rows": 6000,
+  "n_features_out": 21,
+  "sampling_info": {
+    "strategy": "uniform_random_subset (documented per PDF \u00a710 for O(n\u00b2) distance matrices)",
+    "sample_rows": 6000,
+    "full_rows": 52318,
+    "seed": 42
+  },
+  "data_version": {
+    "dataset_name": "H2 City Hotel (cleaned)",
+    "sha256_train": "56f10a46e5718ed8",
+    "cleaning_flags": {
+      "drop_zero_adr": true,
+      "drop_company": true,
+      "keep_zero_nights": false
+    }
+  },
+  "notes": "",
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.14.4",
+  "git_commit": "b2d055a",
+  "created_at": "2026-12-13T14:22:44.903783+00:00",
+  "schema_version": 1
+}

@@ -17,6 +17,7 @@ from sklearn.inspection import permutation_importance
 from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score
 
 from src.classification.models import build_clf_preprocessor, sanitize_classification_inputs
+from src.clustering.agglomerative.pipeline import scipy_linkage_params
 from src.clustering.k_means.features import FEATURE_SET
 from src.clustering.k_means.learn import cluster_profile, posthoc_cancel_rate
 from src.clustering.models import describe_cluster_personas, engineer_cluster_features
@@ -621,12 +622,21 @@ def train_clustering_model(
     extra_tables["pca_2d"] = proj_df
     extra_json["pca_2d_variance"] = ev2
 
-    # Ward dendrogram coordinates for Agglomerative Hierarchical clustering
+    # Truncated dendrogram coordinates for Agglomerative Hierarchical clustering
     if model_id == "agglomerative":
         dend_sub = X_trans if len(X_trans) <= 2000 else X_trans[np.random.default_rng(SEED).choice(len(X_trans), size=2000, replace=False)]
-        Z_link = linkage(dend_sub, method="ward")
+        lnk_method, lnk_metric = scipy_linkage_params(
+            chosen_params.get("linkage", "ward"),
+            chosen_params.get("metric", "euclidean"),
+        )
+        Z_link = linkage(dend_sub, method=lnk_method, metric=lnk_metric)
         ddata = dendrogram(Z_link, truncate_mode="lastp", p=28, no_plot=True)
-        extra_json["dendrogram"] = {"icoord": ddata["icoord"], "dcoord": ddata["dcoord"]}
+        extra_json["dendrogram"] = {
+            "icoord": ddata["icoord"],
+            "dcoord": ddata["dcoord"],
+            "linkage": lnk_method,
+            "metric": chosen_params.get("metric", "euclidean"),
+        }
 
     pca_info, n_feat_out = _extract_pca_info(fitted_pipe, feature_space, nc)
     if source == "user":

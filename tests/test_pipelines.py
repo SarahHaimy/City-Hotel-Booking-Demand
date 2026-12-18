@@ -59,7 +59,7 @@ def test_registry_has_all_three_tracks():
         "xgboost_clf",
         "mlp_clf",
     ]
-    assert [s.model_id for s in list_specs("clustering")] == ["kmeans"]
+    assert [s.model_id for s in list_specs("clustering")] == ["kmeans", "agglomerative"]
     assert get_spec("regression", "linear_regression").track_origin == "milestone_1"
     assert get_spec("regression", "elastic_net").track_origin == "milestone_2_suite"
     assert get_spec("regression", "xgboost_reg").track_origin == "milestone_2_suite"
@@ -69,6 +69,7 @@ def test_registry_has_all_three_tracks():
     assert get_spec("classification", "xgboost_clf").track_origin == "milestone_2_suite"
     assert get_spec("classification", "mlp_clf").track_origin == "milestone_2_suite"
     assert get_spec("clustering", "kmeans").track_origin == "milestone_1"
+    assert get_spec("clustering", "agglomerative").track_origin == "milestone_2_suite"
 
 
 def test_column_normalization_and_validation():

@@ -280,7 +280,11 @@ def run_clustering_search(
         cand = {**base, **override}
         if progress_cb:
             progress_cb((idx + 0.15) / max(len(combos), 1), f"Clustering candidate {idx + 1}/{len(combos)}: {override}")
-        pipe = spec.build_pipeline(cand, feature_space, n_components)
+        try:
+            pipe = spec.build_pipeline(cand, feature_space, n_components)
+        except ValueError:
+            # Skip invalid hyperparameter combinations (e.g. linkage='ward' with non-euclidean metric).
+            continue
         est = pipe.named_steps["clusterer"]
         X_trans = pipe[:-1].fit_transform(X_raw)
         if hasattr(est, "fit_predict"):
@@ -296,6 +300,7 @@ def run_clustering_search(
         row["silhouette"] = m["silhouette"]
         row["davies_bouldin"] = m["davies_bouldin"]
         row["calinski_harabasz"] = m["calinski_harabasz"]
+        row["min_cluster_pct"] = m["min_cluster_pct"]
         row["noise_pct"] = m["noise_pct"]
         if hasattr(est, "inertia_"):
             row["inertia"] = float(est.inertia_)
@@ -305,9 +310,15 @@ def run_clustering_search(
         row["mean_test_score"] = m["silhouette"] if m["silhouette"] is not None else -1.0
         rows.append(row)
 
-        # Require >= 2 clusters and < 50% noise for DBSCAN to count as a sensible clustering
+        # Require >= 2 clusters, < 50% noise (DBSCAN), and >= 5% smallest cluster to prevent
+        # degenerate single-outlier splits (common in complete/average Euclidean hierarchical linkage).
         sil = m["silhouette"]
-        valid = sil is not None and m["n_clusters"] >= 2 and m["noise_pct"] < 0.50
+        valid = (
+            sil is not None
+            and m["n_clusters"] >= 2
+            and m["noise_pct"] < 0.50
+            and m["min_cluster_pct"] >= 0.05
+        )
         if valid and float(sil) > best_sil:
             best_sil = float(sil)
             best_params = cand

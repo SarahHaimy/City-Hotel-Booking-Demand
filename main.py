@@ -321,9 +321,18 @@ def cmd_cluster(args: argparse.Namespace) -> int:
     provided_opts = {
         "init": getattr(args, "init", None),
         "n_init": getattr(args, "n_init", None),
+        "linkage": getattr(args, "linkage", None),
+        "metric": getattr(args, "metric", None),
     }
     try:
         model_opts = validate_model_options(spec, provided_opts)
+        if mid == "agglomerative":
+            from src.clustering.agglomerative.pipeline import validate_agglomerative_params
+
+            validate_agglomerative_params(
+                model_opts.get("linkage", spec.baseline_params["linkage"]),
+                model_opts.get("metric", spec.baseline_params["metric"]),
+            )
         fs = "original" if str(args.pca).lower() == "none" else "pca"
         pca_v = None if fs == "original" else float(args.pca)
         prefix = args.mode if fs == "pca" else f"{args.mode}_nopca"
@@ -340,6 +349,10 @@ def cmd_cluster(args: argparse.Namespace) -> int:
         custom_p["init"] = model_opts["init"]
     if provided_opts["n_init"] is not None:
         custom_p["n_init"] = int(model_opts["n_init"])
+    if provided_opts["linkage"] is not None:
+        custom_p["linkage"] = model_opts["linkage"]
+    if provided_opts["metric"] is not None:
+        custom_p["metric"] = model_opts["metric"]
 
     mode = "custom" if custom_p and args.mode == "baseline" else args.mode
 
@@ -478,6 +491,8 @@ def build_parser() -> argparse.ArgumentParser:
     # Model-specific clustering options (validated per model via ModelSpec.cli_options)
     cl.add_argument("--init", default=None, help="[kmeans] Centroid initialization ('k-means++' or 'random')")
     cl.add_argument("--n-init", type=int, default=None, help="[kmeans] Number of centroid initializations")
+    cl.add_argument("--linkage", default=None, help="[agglomerative] Linkage criterion ('ward', 'complete', 'average', 'single')")
+    cl.add_argument("--metric", default=None, help="[agglomerative] Distance metric ('euclidean', 'manhattan', 'cosine')")
     cl.set_defaults(func=cmd_cluster)
 
     pr = sub.add_parser("predict", help="Run saved inference pipelines on a preset or CSV file")
