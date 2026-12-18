@@ -52,6 +52,7 @@ def test_registry_has_all_three_tracks():
         "elastic_net",
         "xgboost_reg",
         "random_forest_reg",
+        "knn_reg",
     ]
     assert [s.model_id for s in list_specs("classification")] == [
         "gaussian_nb",
@@ -64,6 +65,7 @@ def test_registry_has_all_three_tracks():
     assert get_spec("regression", "elastic_net").track_origin == "milestone_2_suite"
     assert get_spec("regression", "xgboost_reg").track_origin == "milestone_2_suite"
     assert get_spec("regression", "random_forest_reg").track_origin == "milestone_2_suite"
+    assert get_spec("regression", "knn_reg").track_origin == "milestone_2_suite"
     assert get_spec("classification", "gaussian_nb").track_origin == "milestone_1"
     assert get_spec("classification", "decision_tree").track_origin == "milestone_2_suite"
     assert get_spec("classification", "xgboost_clf").track_origin == "milestone_2_suite"

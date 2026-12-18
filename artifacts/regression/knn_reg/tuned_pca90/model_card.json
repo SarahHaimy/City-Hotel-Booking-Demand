@@ -1,0 +1,177 @@
+{
+  "bundle_id": "regression/knn_reg/tuned_pca90",
+  "model_id": "knn_reg",
+  "task": "regression",
+  "variant": "tuned_pca90",
+  "display_name": "K-Nearest Neighbors (KNN)",
+  "family": "instance",
+  "source": "project",
+  "run_name": "tuned_pca90",
+  "track_origin": "milestone_2_suite",
+  "is_deployed": false,
+  "selection_criterion": "Lowest val RMSE",
+  "params": {
+    "n_neighbors": 9,
+    "weights": "distance",
+    "metric": "manhattan",
+    "log_target": true,
+    "seasonality": "month",
+    "nights": "log_share",
+    "agent_min_frequency": 10,
+    "other_min_frequency": 20,
+    "use_repeated_guest": true,
+    "use_prior_cancel": false
+  },
+  "feature_space": "pca",
+  "pca_info": {
+    "requested_components": 0.9,
+    "components_kept": 23,
+    "variance_kept": 0.9012238622163469,
+    "explained_variance_ratio": [
+      0.1654547845678647,
+      0.1053351027363124,
+      0.10078888207487058,
+      0.09336581130598252,
+      0.08709024099849602,
+      0.06312504122959131,
+      0.05441648461450639,
+      0.03285529105969536,
+      0.024151432748747287,
+      0.018591197131417235,
+      0.016637160109043824,
+      0.015332269973604378,
+      0.014772909686984616,
+      0.01374771957838669,
+      0.01320006265739039,
+      0.01231907031085602,
+      0.012073216708954256,
+      0.011121617362050121,
+      0.010119321336267886,
+      0.009851115897062597
+    ]
+  },
+  "inputs": [
+    "ArrivalDateYear",
+    "ArrivalDateMonth",
+    "ArrivalDateDayOfMonth",
+    "LeadTime",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "Meal",
+    "MarketSegment",
+    "DistributionChannel",
+    "ReservedRoomType",
+    "DepositType",
+    "CustomerType",
+    "Agent",
+    "IsRepeatedGuest",
+    "PreviousCancellations"
+  ],
+  "forbidden_checked": [
+    "ADR",
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate",
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "TotalOfSpecialRequests",
+    "HasBabies",
+    "RequiredCarParkingSpaces"
+  ],
+  "preprocessing_steps": [
+    "engineer",
+    "preprocess",
+    "pca",
+    "regressor"
+  ],
+  "target": "ADR",
+  "threshold": null,
+  "supports_proba": false,
+  "supports_predict_new": true,
+  "metrics": {
+    "val": {
+      "MAE": 13.983597541028313,
+      "MSE": 517.478039131949,
+      "RMSE": 22.748143641447953,
+      "MedAE": 8.374474191521372,
+      "R2": 0.66623443810259,
+      "n_rows": 7848
+    },
+    "cv": {
+      "RMSE_mean": 23.084200059360008,
+      "RMSE_std": 0.527239705566119,
+      "folds": 5
+    },
+    "test": {
+      "MAE": 14.079020562632165,
+      "MSE": 533.1940488816671,
+      "RMSE": 23.090994973834867,
+      "MedAE": 8.705480167957234,
+      "R2": 0.6677505128812642,
+      "n_rows": 7848
+    }
+  },
+  "tuning_summary": {
+    "method": "random",
+    "scoring": "neg_root_mean_squared_error",
+    "cv_folds": 5,
+    "n_candidates": 15,
+    "best_cv_score": -23.084200059360008,
+    "best_params": {
+      "n_neighbors": 9,
+      "weights": "distance",
+      "metric": "manhattan",
+      "log_target": true,
+      "seasonality": "month",
+      "nights": "log_share",
+      "agent_min_frequency": 10,
+      "other_min_frequency": 20,
+      "use_repeated_guest": true,
+      "use_prior_cancel": false
+    },
+    "search_space": {
+      "regressor__regressor__n_neighbors": [
+        3,
+        5,
+        9,
+        15,
+        25,
+        35,
+        51
+      ],
+      "regressor__regressor__weights": [
+        "uniform",
+        "distance"
+      ],
+      "regressor__regressor__metric": [
+        "euclidean",
+        "manhattan",
+        "cosine"
+      ]
+    }
+  },
+  "train_time_s": 52.1799,
+  "n_train_rows": 36622,
+  "n_features_out": 23,
+  "sampling_info": null,
+  "data_version": {
+    "dataset_name": "H2 City Hotel (official splits)",
+    "split_dir": "data\\preprocessed",
+    "sha256_train": "57717da4dff1dedf",
+    "cleaning_flags": {
+      "drop_zero_adr": true,
+      "drop_company": true,
+      "keep_zero_nights": false
+    }
+  },
+  "notes": "",
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.13.14",
+  "git_commit": "92571b2",
+  "created_at": "2026-12-18T19:37:49.645725+00:00",
+  "schema_version": 1
+}

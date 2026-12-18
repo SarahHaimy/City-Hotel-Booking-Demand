@@ -1,0 +1,152 @@
+{
+  "bundle_id": "regression/knn_reg/tuned",
+  "model_id": "knn_reg",
+  "task": "regression",
+  "variant": "tuned",
+  "display_name": "K-Nearest Neighbors (KNN)",
+  "family": "instance",
+  "source": "project",
+  "run_name": "tuned",
+  "track_origin": "milestone_2_suite",
+  "is_deployed": false,
+  "selection_criterion": "Lowest val RMSE",
+  "params": {
+    "n_neighbors": 9,
+    "weights": "distance",
+    "metric": "manhattan",
+    "log_target": true,
+    "seasonality": "month",
+    "nights": "log_share",
+    "agent_min_frequency": 10,
+    "other_min_frequency": 20,
+    "use_repeated_guest": true,
+    "use_prior_cancel": false
+  },
+  "feature_space": "original",
+  "pca_info": {
+    "requested_components": null
+  },
+  "inputs": [
+    "ArrivalDateYear",
+    "ArrivalDateMonth",
+    "ArrivalDateDayOfMonth",
+    "LeadTime",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "Meal",
+    "MarketSegment",
+    "DistributionChannel",
+    "ReservedRoomType",
+    "DepositType",
+    "CustomerType",
+    "Agent",
+    "IsRepeatedGuest",
+    "PreviousCancellations"
+  ],
+  "forbidden_checked": [
+    "ADR",
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate",
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "TotalOfSpecialRequests",
+    "HasBabies",
+    "RequiredCarParkingSpaces"
+  ],
+  "preprocessing_steps": [
+    "engineer",
+    "preprocess",
+    "regressor"
+  ],
+  "target": "ADR",
+  "threshold": null,
+  "supports_proba": false,
+  "supports_predict_new": true,
+  "metrics": {
+    "val": {
+      "MAE": 12.212113867861275,
+      "MSE": 407.717475784301,
+      "RMSE": 20.19201514916976,
+      "MedAE": 7.3226090147766385,
+      "R2": 0.7370283526836933,
+      "n_rows": 7848
+    },
+    "cv": {
+      "RMSE_mean": 20.543298139465456,
+      "RMSE_std": 0.41098686290065567,
+      "folds": 5
+    },
+    "test": {
+      "MAE": 12.095500926156415,
+      "MSE": 408.0746646131172,
+      "RMSE": 20.200858016755557,
+      "MedAE": 7.185441872664192,
+      "R2": 0.7457162203737415,
+      "n_rows": 7848
+    }
+  },
+  "tuning_summary": {
+    "method": "random",
+    "scoring": "neg_root_mean_squared_error",
+    "cv_folds": 5,
+    "n_candidates": 15,
+    "best_cv_score": -20.543298139465456,
+    "best_params": {
+      "n_neighbors": 9,
+      "weights": "distance",
+      "metric": "manhattan",
+      "log_target": true,
+      "seasonality": "month",
+      "nights": "log_share",
+      "agent_min_frequency": 10,
+      "other_min_frequency": 20,
+      "use_repeated_guest": true,
+      "use_prior_cancel": false
+    },
+    "search_space": {
+      "regressor__regressor__n_neighbors": [
+        3,
+        5,
+        9,
+        15,
+        25,
+        35,
+        51
+      ],
+      "regressor__regressor__weights": [
+        "uniform",
+        "distance"
+      ],
+      "regressor__regressor__metric": [
+        "euclidean",
+        "manhattan",
+        "cosine"
+      ]
+    }
+  },
+  "train_time_s": 96.3327,
+  "n_train_rows": 36622,
+  "n_features_out": 141,
+  "sampling_info": null,
+  "data_version": {
+    "dataset_name": "H2 City Hotel (official splits)",
+    "split_dir": "data\\preprocessed",
+    "sha256_train": "57717da4dff1dedf",
+    "cleaning_flags": {
+      "drop_zero_adr": true,
+      "drop_company": true,
+      "keep_zero_nights": false
+    }
+  },
+  "notes": "",
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.13.14",
+  "git_commit": "92571b2",
+  "created_at": "2026-12-18T19:35:35.634528+00:00",
+  "schema_version": 1
+}

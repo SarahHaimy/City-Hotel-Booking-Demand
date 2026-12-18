@@ -23,6 +23,12 @@ from src.regression.elasticNet.elastic_net import (
     ELASTIC_NET_TUNED_PARAMS,
     build_elastic_net_pipeline,
 )
+from src.regression.knn.knn_reg import (
+    KNN_BASELINE_PARAMS,
+    KNN_SEARCH_SPACE,
+    KNN_TUNED_PARAMS,
+    build_knn_pipeline,
+)
 from src.regression.linear_regression.features import (
     FORBIDDEN_COLUMNS,
     RAW_INPUT_COLUMNS,
@@ -464,5 +470,54 @@ register_model(
         default_scoring="neg_root_mean_squared_error",
         build_pipeline=build_random_forest_pipeline,
         cost_hint="slow",
+    )
+)
+
+
+# ----------------------------------------------------------------------------
+# K-Nearest Neighbors Regressor (Milestone 2 Suite)
+# ----------------------------------------------------------------------------
+register_model(
+    ModelSpec(
+        model_id="knn_reg",
+        task="regression",
+        display_name="K-Nearest Neighbors (KNN)",
+        family="instance",
+        description=(
+            "Non-parametric, distance-based ADR regressor (`src/regression/knn/`) built on top of the "
+            "shared stateless feature engineering, median imputation, StandardScaler, frequency-grouped "
+            "OneHotEncoder, optional PCA, and KNeighborsRegressor inside TransformedTargetRegressor."
+        ),
+        assumptions_and_pros=(
+            "Makes no global linearity assumption and captures local pricing neighborhoods directly. "
+            "Requires standardized numerics, is sensitive to high dimensionality (tested with and without PCA), "
+            "and trades instant fit() time for O(n * d) prediction cost."
+        ),
+        required_inputs=list(RAW_INPUT_COLUMNS),
+        forbidden_inputs=list(FORBIDDEN_COLUMNS),
+        params=[
+            ParamSpec("n_neighbors", "Neighbors (k)", "int", 5, low=1, high=101, step=2, help="Number of nearest training bookings averaged for each prediction."),
+            ParamSpec("weights", "Neighbor Weights", "choice", "uniform", choices=("uniform", "distance"), help="Equal weights or inverse-distance weighting."),
+            ParamSpec("metric", "Distance Metric", "choice", "euclidean", choices=("euclidean", "manhattan", "cosine"), help="Distance metric in preprocessed feature space."),
+            ParamSpec("log_target", "Log1p Target Transform", "bool", True, help="Predict log(1+ADR) and invert via expm1 clipped at 0."),
+            ParamSpec("seasonality", "Seasonality Encoding", "choice", "month", choices=("month", "harmonics")),
+            ParamSpec("nights", "Stay Duration Representation", "choice", "log_share", choices=("log_share", "raw")),
+            ParamSpec("agent_min_frequency", "Agent Min Frequency", "int", 10, low=5, high=250, step=5),
+            ParamSpec("other_min_frequency", "Categorical Min Frequency", "int", 20, low=5, high=100, step=5),
+            ParamSpec("use_repeated_guest", "Include Repeated Guest Flag", "bool", True),
+            ParamSpec("use_prior_cancel", "Include Prior Cancel Flag", "bool", False),
+        ],
+        baseline_params=dict(KNN_BASELINE_PARAMS),
+        tuned_params=dict(KNN_TUNED_PARAMS),
+        search_space={k: list(v) for k, v in KNN_SEARCH_SPACE.items()},
+        default_scoring="neg_root_mean_squared_error",
+        build_pipeline=build_knn_pipeline,
+        supports_proba=False,
+        supports_predict_new=True,
+        supports_pca=True,
+        supports_lda=False,
+        cost_hint="medium",
+        track_origin="milestone_2_suite",
+        supported_actions=("train", "tune", "evaluate"),
     )
 )
