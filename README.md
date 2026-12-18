@@ -2,7 +2,24 @@
 
 An end-to-end, reproducible, zero-leakage machine learning system for the **City Hotel (`H2.csv`)** Property Management System (PMS) dataset (Lisbon, July 2015 – August 2017; `79,330` raw bookings, `31` source variables; `H1.csv` never merged). The repository spans **three core analytical tracks** — **ADR regression**, **cancellation classification**, and **unsupervised customer segmentation** — unified behind a central `ModelSpec` registry, a full CLI (`main.py`), and a 12-page interactive Streamlit ML Studio (`app/streamlit_app.py`).
 
-For the full technical write-up synthesizing all tracks, ablations, PCA/LDA studies, leakage audits, and business recommendations, see [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md) and [`docs/PROJECT_REPORT.pdf`](docs/PROJECT_REPORT.pdf).
+- **Course:** CSE382 — Introduction to Machine Learning (Faculty of Engineering, Ain Shams University — ICHEP)
+- **Submitted to:** Dr. Mahmoud Khalil · Eng. Ahmed Nezar
+- **GitHub Repository:** https://github.com/SarahHaimy/City-Hotel-Booking-Demand
+- **Submitted Commit SHA (`main`):** `92571b2` *(Milestone 2 Final Submission)*
+- **Full Technical Report:** [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md) · [`docs/PROJECT_REPORT.pdf`](docs/PROJECT_REPORT.pdf)
+
+---
+
+## Team Members & Contributions
+
+| Student Name | Student ID | GitHub Account | Primary Project Contributions |
+|---|---|---|---|
+| **Mohab Mohamed** | `24P0290` | `@M0habb` | Stateless data cleaning & stratified splitting (`src/data/`), K-Means (baseline + tuned multi-`k` sweep) & Agglomerative clustering (`src/clustering/`), unified CLI (`main.py`), 12-page Streamlit ML Studio (`app/`), `ModelSpec` registry, automated test suite, and `audit` integration |
+| **Giovanni Ayman** | `24P0226` | `@gioo007` | Data loader & automated EDA (`src/eda/`), Linear Regression (baseline + 480-variant search), ElasticNet (baseline + 90-grid), XGBoost Regressor & XGBoost Classifier (Stage 1 ablations + 50-trial Optuna TPE), and Milestone 1/2 branch integration |
+| **Sarah Haimy** | `24P0352` | `@SarahHaimy` | Repository initialization & modular architecture, feature engineering & audit pipelines, PCA integration, and Multilayer Perceptron (MLP) Classifier (`baseline`, `tuned`, `tuned_pca90`, `tuned_lda`, ROC & confusion diagnostics) |
+| **Sama Wael Elhady** | `24P0339` | `@samaelhady` | Decision Tree Classifier (CART baseline & cost-complexity pruned tuning in `src/classification/`) and Gaussian Mixture Model (GMM) behavioral clustering analysis |
+| **Jana Hisham** | `24P0297` | `@jana-hisham` | Classification-specific cohort cleaning & splitting (`data/bayes/`), Gaussian Naive Bayes feature pipeline, baseline training, hyperparameter tuning, calibration, and PCA/LDA validation experiments |
+| **Jana Khaled** | `24P0295` | `@janakhaledd` | Gaussian Naive Bayes evaluation diagnostics and Random Forest Regressor (`rf_baseline`, `rf_tuned`, `rf_tuned_pca90` with 3-fold CV & full test evaluation) |
 
 ---
 
@@ -15,7 +32,7 @@ For the full technical write-up synthesizing all tracks, ablations, PCA/LDA stud
 | Data & Numerics | `pandas` (`3.1.0`), `numpy` (`2.5.4`), `scipy` (`1.18.1`) |
 | Serialization & Config | `joblib` (`1.6.0`), `PyYAML` (`6.0.4`) |
 | Interactive GUI & Charts | `streamlit` (`1.67.0`), `plotly` (`7.2.0`), `matplotlib` (`3.11.2`), `seaborn` (`0.13.2`) |
-| Automated QA | `pytest` (`7.4.2`) — 61 tests across data, pipelines, CLI, and all 12 GUI pages |
+| Automated QA | `pytest` (`7.4.2`) — 68 tests across data, pipelines, CLI, and all 12 GUI pages |
 | Architecture Pattern | Picklable `Pipeline` / `ColumnTransformer` + central `ModelSpec` registry with zero leakage |
 
 ---
@@ -38,16 +55,16 @@ For the full technical write-up synthesizing all tracks, ablations, PCA/LDA stud
 | **Linear Regression (OLS)** | Variant Selected (`log1p, amf=10`, 480-grid) | Original (141) | €20.40 ± 0.32 | €20.23 | 0.7361 | €13.84 | €10.09 | €20.42 | 0.7401 |
 | **ElasticNet (L1+L2)** | Baseline (`alpha=1e-3, l1=0.5`) | Original (141) | €21.00 ± 0.26 | €20.93 | 0.7175 | €14.48 | €10.74 | €21.13 | 0.7219 |
 | **ElasticNet (L1+L2)** | Tuned (`alpha=2e-5, l1=0.05, amf=1`) | Original (260; 240 active) | €20.31 ± 0.27 | €20.16 | 0.7379 | €13.76 | €10.03 | €20.26 | 0.7442 |
-| **Random Forest** | Baseline (`100 trees`, no `DepositType`) | Original (96) | €16.46 ± 0.19* | €14.69 | 0.8608 | — | — | — | — |
-| **Random Forest** | Tuned (`200 trees, max_features=0.7`) | Original (96) | €16.09 ± 0.23* | €14.45 | 0.8654 | €8.01 | €4.24 | €14.75 | 0.8645 |
-| **Random Forest** | Tuned + PCA (90.27% var) | PCA (23 PCs) | €21.15 ± 0.25* | €19.71 | 0.7495 | — | — | — | — |
+| **Random Forest** | Baseline (`100 trees`, no `DepositType`) | Original (96) | €16.00 ± 0.13* | €14.69 | 0.8608 | €8.10 | €4.22 | €15.02 | 0.8594 |
+| **Random Forest** | Tuned (`200 trees, max_features=0.7`) | Original (96) | €15.64 ± 0.14* | €14.45 | 0.8654 | €8.01 | €4.24 | €14.75 | 0.8645 |
+| **Random Forest** | Tuned + PCA (90.27% var) | PCA (23 PCs) | €20.60 ± 0.20* | €19.71 | 0.7495 | €12.49 | €7.93 | €20.09 | 0.7486 |
 | **XGBoost Regressor** | Baseline (untuned defaults) | Original (127 OHE) | €15.63 ± 0.39 | €14.77 | 0.8594 | €9.36 | €6.24 | €14.87 | 0.8622 |
 | **XGBoost Regressor** | **Optuna TPE Tuned (Deployed)** | **Native Cat (28)** | **€13.75 ± 0.40** | **€12.84** | **0.8937** | **€7.16** | **€3.95** | **€13.17** | **0.8918** |
 
-*\*Random Forest CV logged with 2 folds; all other regression models use 5-fold CV.*
+*\*Random Forest CV uses 3 folds; all other regression models use 5-fold CV.*
 
 ### 3. Task B — Cancellation Classification (`TARGET = "IsCanceled"`, 30.10% Positive)
-*4 implemented model families: Gaussian Naive Bayes, Decision Tree (CART), Multilayer Perceptron (MLP, original space), and XGBoost Classifier (Deployed).*
+*4 implemented model families: Gaussian Naive Bayes, Decision Tree (CART), Multilayer Perceptron (MLP), and XGBoost Classifier (Deployed).*
 
 | Model Family | Variant | Space / Feats | Thr | Val F1 | Val AUC | Test Prec | Test Rec | Test F1 | Test AUC | Test PR-AUC | Test Brier |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -57,13 +74,14 @@ For the full technical write-up synthesizing all tracks, ablations, PCA/LDA stud
 | **Gaussian NB** | PCA (90.80% var) / LDA (1D) | PCA (15) / LDA (1) | 0.50 | 0.4692 / 0.2571 | 0.6788 / 0.7123 | — | — | — | — | — | — |
 | **Decision Tree** | Baseline (unconstrained Gini) | Orig (43) | 0.50 | 0.4740 | 0.6203 | 0.4520 | 0.4723 | 0.4620 | 0.6157 | 0.3834 | 0.3159 |
 | **Decision Tree** | Tuned (`entropy, d=10, leaf=30, ccp=5e-4, bal.`) | Orig (43) | 0.50 | 0.5767 | 0.7399 | 0.4290 | 0.7834 | 0.5544 | 0.7194 | 0.5183 | 0.2104 |
-| **MLP Neural Net** | Baseline (`test1`, `(100,)`) | Orig (43) | 0.50 | 0.3639 | 0.7464 | 0.6399 | 0.2520 | 0.3616 | 0.7397 | 0.5758 | 0.1751 |
-| **MLP Neural Net** | Tuned (`tune1`, `(128,), relu`, 480-grid) | Orig (43) | 0.25 | 0.5717 | 0.7470 | 0.4510 | 0.7306 | 0.5577 | 0.7385 | 0.5704 | 0.1777 |
-| **XGBoost Classifier** | Baseline (13 cols, defaults) | Orig (43) | 0.50 | 0.3884 | 0.7603 | 0.6405 | 0.2711 | 0.3810 | 0.7464 | 0.5821 | 0.1735 |
-| **XGBoost Classifier** | **Optuna TPE Tuned (13 + `Agent`, Deployed)** | **Orig (127)** | **0.30** | **0.6107** | **0.7845** | **0.4875** | **0.7688** | **0.5966** | **0.7771** | **0.6208** | **0.1648** |
+| **MLP Neural Net** | Baseline (`(100,), relu`) | Orig (43) | 0.50 | 0.3639 | 0.7464 | 0.6399 | 0.2520 | 0.3616 | 0.7397 | 0.5758 | 0.1751 |
+| **MLP Neural Net** | Tuned (`(128, 64, 32), tanh`) | Orig (43) | 0.25 | 0.5714 | 0.7481 | 0.4354 | **0.7888** | 0.5611 | 0.7419 | 0.5787 | 0.1751 |
+| **MLP Neural Net** | Tuned + PCA (90.80%) / LDA (1D) | PCA (15) / LDA (1) | 0.30 / 0.25 | 0.5707 / 0.5520 | 0.7483 / 0.7123 | — | — | — | — | — | — |
+| **XGBoost Classifier** | Baseline (13 cols, defaults) | Orig (43) | 0.50 | 0.3884 | 0.7603 | **0.6405** | 0.2711 | 0.3810 | 0.7464 | 0.5821 | 0.1735 |
+| **XGBoost Classifier** | **Optuna TPE Tuned (13 + `Agent`, Deployed)** | **Orig (127)** | **0.31** | **0.6103** | **0.7845** | 0.4877 | 0.7580 | **0.5935** | **0.7771** | **0.6208** | **0.1648** |
 
 ### 4. Task C — Unsupervised Guest Segmentation (Clustering)
-*2 algorithms registered in repository (`kmeans`, `agglomerative`) + standalone Gaussian Mixture Model (GMM) study documented in [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md).*
+*3 clustering algorithm families: K-Means Clustering (Deployed), Agglomerative Hierarchical Clustering, and Gaussian Mixture Model (GMM).*
 
 | Algorithm / Variant | Rows (`n`) | Feature Space | `k` | Silhouette ↑ | Davies-Bouldin ↓ | Calinski-Harabasz ↑ | Inertia ↓ | Min Cluster % | Supports `.predict()`? |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---|
@@ -73,6 +91,10 @@ For the full technical write-up synthesizing all tracks, ablations, PCA/LDA stud
 | **Agglomerative (`baseline_nopca`)** | 6,000 | Original (21 cols) | 3 | 0.1449 | 2.0626 | 945.21 | — | 26.75% | No |
 | **Agglomerative (`baseline_pca90`)** | 6,000 | PCA 90.51% (7 PCs) | 3 | 0.1247 | 1.9050 | 939.39 | — | 17.78% | No |
 | **Agglomerative (`tuned_pca90`, 49-grid)** | 6,000 | PCA 90.51% (7 PCs) | 2 | **0.2261** *(5-seed mean 0.1748)* | 1.7547 | 1,043.59 | — | 17.78% | No |
+| **GMM (`baseline`, full cov)** | 53,053 | 11 feats → 7 PCs (90.46%) | 3 | 0.1571* | 3.0065* | — | — | — | Yes (soft) |
+| **GMM (`selected`, spherical cov)** | 53,053 | 7 non-price → 4 PCs (97.09%) | 2 | **0.2301*** *(Mean ARI 0.9981)* | **1.7273*** | — | — | 23.79% | Yes (soft) |
+
+*\*GMM Silhouette (5,000-row sample, seed 42) and Davies-Bouldin are evaluated in the 21-column non-price feature space.*
 
 *Tuned K-Means (`k = 4`, 90% PCA) discovers four sharply separated personas (post-hoc cancellation rate spans **14.8% to 43.2%**, a 2.9× spread without ever seeing `IsCanceled` during fitting):*
 - **Cluster 0 (30.7%)**: Long-Lead, Low-Commitment Online TA (`104.5`d lead, `3.64` nights, `€97.57` ADR, `0.01` special requests — **43.2% cancel rate**).
@@ -115,7 +137,7 @@ City-Hotel-Booking-Demand/
 │   ├── experiments/results.csv               # Unified flat experiment log across all saved bundles
 │   ├── regression/{linear_regression,elastic_net,xgboost_reg}/
 │   ├── random_forest_regression/             # Random Forest validation/test diagnostics
-│   ├── classification/xgboost_clf/           # Stage 1 ablations & Stage 2 Optuna trials
+│   ├── classification/{mlp,xgboost_clf}/     # MLP diagnostics/plots & XGBoost Stage 1/2 logs
 │   └── clustering/{figures,tables}/          # K-Means (baseline + tuned k-sweep) & Agglomerative outputs
 ├── src/
 │   ├── data/                                 # loader, data_cleaning, data_split, schema, validation
@@ -128,7 +150,7 @@ City-Hotel-Booking-Demand/
 │   ├── evaluation/                           # Metrics, threshold sweeps, segment audits, Plotly figures
 │   ├── inference/                            # Deployed single-booking & batch scoring utilities
 │   └── cli/                                  # Interactive menu & safe run-directory management
-├── tests/                                    # 61 pytest tests (data, pipelines, CLI, MLP, Agglom., 12 GUI pages)
+├── tests/                                    # 68 pytest tests (data, pipelines, CLI, MLP, Agglom., 12 GUI pages)
 ├── config.yaml                               # Central seed, paths, cleaning flags & sampling caps
 ├── main.py                                   # Unified CLI entry point
 └── requirements.txt                          # Pinned dependencies
