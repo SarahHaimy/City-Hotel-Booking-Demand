@@ -31,7 +31,7 @@ def build_pipeline(params, feature_space="original", n_components=None):
         ("preprocess", build_preprocessor(for_pca=use_pca)),
     ]
     if use_pca:
-        steps.append(("pca", PCA(n_components=0.90 if n_components is None else n_components)))
+        steps.append(("pca", PCA(n_components=0.90 if n_components is None else n_components, random_state=SEED)))
     steps.append(("forest", RandomForestRegressor(**options, random_state=SEED, n_jobs=-1)))
     return Pipeline(steps)
 

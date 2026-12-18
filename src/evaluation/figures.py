@@ -16,6 +16,7 @@ from sklearn.calibration import calibration_curve
 from sklearn.metrics import precision_recall_curve, roc_curve
 
 from src.config import SEED
+from src.evaluation.metrics import pick_baseline_and_optimized
 
 # Named, low-chroma architectural series hues (legible on warm ivory glass)
 SERIES: dict[str, str] = {
@@ -421,9 +422,15 @@ def fig_grouped_bars(
     variant_colors = {
         "baseline": SERIES["stone"],
         "baseline_nopca": SERIES["stone"],
+        "rf_baseline": SERIES["stone"],
         "baseline_pca90": SERIES["bronze"],
         "variant_selected": SERIES["bronze"],
         "tuned": SERIES["bronze"],
+        "rf_tuned": SERIES["bronze"],
+        "rf_tuned_pca90": SERIES["slate"],
+        "tuned_pca90": SERIES["slate"],
+        "tuned_nopca": SERIES["deep_sage"],
+        "tuned_lda": SERIES["deep_sage"],
         "calibrated": SERIES["slate"],
         "pca": SERIES["slate"],
         "pca90": SERIES["slate"],
@@ -452,10 +459,9 @@ def fig_tuning_dumbbell(df: pd.DataFrame, metric: str, higher_is_better: bool) -
     rows_out = []
     for model_name, grp in df.groupby("display_name"):
         by_v = {str(r["variant"]): float(r[metric]) for _, r in grp.dropna(subset=[metric]).iterrows()}
-        b_val = by_v.get("baseline", by_v.get("baseline_nopca"))
-        t_val = by_v.get("tuned", by_v.get("variant_selected", by_v.get("baseline_pca90")))
-        if b_val is not None and t_val is not None and (len(by_v) >= 2):
-            rows_out.append({"model": str(model_name), "baseline": round(b_val, 4), "tuned": round(t_val, 4)})
+        b_key, t_key = pick_baseline_and_optimized(by_v)
+        if b_key is not None and t_key is not None and (len(by_v) >= 2):
+            rows_out.append({"model": str(model_name), "baseline": round(by_v[b_key], 4), "tuned": round(by_v[t_key], 4)})
     rows_out.sort(key=lambda r: r["tuned"], reverse=higher_is_better)
     direction = "higher is better" if higher_is_better else "lower is better"
     return {

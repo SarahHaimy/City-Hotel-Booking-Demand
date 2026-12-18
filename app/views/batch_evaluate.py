@@ -66,11 +66,17 @@ def _render() -> None:
                         "clustering": "Task C — Guest Clustering",
                     }[t],
                 )
-            candidates = [
+            all_eligible = [
                 b for b in store.list_bundles(task=task)
                 if (task != "clustering" or b.card.supports_predict_new)
             ]
+            candidates = [b for b in all_eligible if b.has_pipeline]
+            skipped_missing = len(all_eligible) - len(candidates)
             if not candidates:
+                if skipped_missing:
+                    st.caption(
+                        f"{skipped_missing} `{task}` bundle(s) omitted because `pipeline.joblib` is missing locally."
+                    )
                 st.warning(f"No `{task}` bundles available.", icon=":material/warning:")
                 return
 
@@ -84,6 +90,10 @@ def _render() -> None:
                     options=list(label_map.keys()),
                     default=[list(label_map.keys())[0]],
                 )
+                if skipped_missing:
+                    st.caption(
+                        f"{skipped_missing} `{task}` bundle(s) omitted because `pipeline.joblib` is missing locally."
+                    )
         if not selected_labels:
             st.info("Select at least one model above.", icon=":material/info:")
             return
@@ -210,8 +220,16 @@ def _render() -> None:
         eval_df = val_df if split_choice == "val" else test_df
         bundles = store.list_bundles(task=task)
         rows = []
+        missing_bundles: list[str] = []
         for b in bundles:
-            ev = evaluate_bundle_on_data(b, eval_df)
+            if not b.has_pipeline:
+                missing_bundles.append(b.card.bundle_id)
+                continue
+            try:
+                ev = evaluate_bundle_on_data(b, eval_df)
+            except FileNotFoundError:
+                missing_bundles.append(b.card.bundle_id)
+                continue
             rows.append(
                 {
                     "Bundle": b.card.bundle_id,
@@ -223,6 +241,15 @@ def _render() -> None:
                     **{k: ev["metrics"].get(k) for k in TASK_METRICS[task]},
                 }
             )
+        if missing_bundles:
+            st.warning(
+                "Skipped bundle(s) missing `pipeline.joblib` locally: "
+                + ", ".join(f"`{bid}`" for bid in missing_bundles),
+                icon=":material/warning:",
+            )
+        if not rows:
+            st.info(f"No `{task}` bundles with local pipelines could be evaluated.", icon=":material/info:")
+            return
         out_df = pd.DataFrame(rows)
         st.dataframe(out_df, column_config=format_table_columns(out_df), width="stretch", hide_index=True)
 

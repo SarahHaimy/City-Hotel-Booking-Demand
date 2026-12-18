@@ -88,7 +88,14 @@ def _render() -> None:
         if sib_tuned:
             tuning_df = sib_tuned.read_csv("tuning_results.csv")
     if tuning_df is not None and "k" in tuning_df.columns and tuning_df["k"].nunique() >= 2:
-        k_agg = tuning_df.groupby("k", as_index=False).first()
+        df_k = tuning_df.copy()
+        if "min_cluster_pct" in df_k.columns:
+            valid_k = df_k[df_k["min_cluster_pct"] >= 0.05]
+            if not valid_k.empty:
+                df_k = valid_k
+        if "silhouette" in df_k.columns:
+            df_k = df_k.sort_values("silhouette", ascending=False)
+        k_agg = df_k.groupby("k", as_index=False).first().sort_values("k")
         render_bklit_chart(fig_k_selection(k_agg), key="clu_ksel")
 
     v1, v2 = st.columns([1.3, 1.2])

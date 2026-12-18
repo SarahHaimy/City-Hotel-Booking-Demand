@@ -548,3 +548,120 @@ def test_elastic_net_pipeline_train_tune_pca_and_sparsity(tmp_path: Path):
     )
     sp = sparsity_summary(b_sparse.load_pipeline())
     assert sp["n_features"] > 0 and sp["n_zero"] > 0
+
+
+def test_calibrate_true_tuning_does_not_crash(tmp_path: Path):
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    df = _synthetic_bookings(180)
+    tr, va, te, _ = prepare_user_splits(df, task="classification", apply_cleaning=False)
+
+    b_grid = train_supervised_model(
+        task="classification",
+        model_id="gaussian_nb",
+        mode="tune",
+        custom_params={"calibrate": True},
+        search_space={"classifier__var_smoothing": [1e-9, 1e-5]},
+        search_method="grid",
+        cv_folds=3,
+        tune_threshold=True,
+        splits=(tr, va, te),
+        source="project",
+        variant_override="cal_grid",
+        store=store,
+    )
+    assert store.verify_bundle(b_grid).status == "ok"
+
+    b_optuna = train_supervised_model(
+        task="classification",
+        model_id="gaussian_nb",
+        mode="tune",
+        custom_params={"calibrate": True},
+        search_space={"classifier__var_smoothing": [1e-9, 1e-5]},
+        search_method="optuna",
+        n_iter=2,
+        cv_folds=3,
+        tune_threshold=True,
+        splits=(tr, va, te),
+        source="project",
+        variant_override="cal_optuna",
+        store=store,
+    )
+    assert store.verify_bundle(b_optuna).status == "ok"
+
+
+def test_tune_threshold_flag_respected(tmp_path: Path):
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    df = _synthetic_bookings(180)
+    tr, va, te, _ = prepare_user_splits(df, task="classification", apply_cleaning=False)
+
+    b_keep = train_supervised_model(
+        task="classification",
+        model_id="xgboost_clf",
+        mode="tuned_preset",
+        custom_params={"n_estimators": 20, "max_depth": 4, "threshold": 0.31},
+        tune_threshold=False,
+        splits=(tr, va, te),
+        source="project",
+        variant_override="keep_thr",
+        store=store,
+    )
+    assert b_keep.card.threshold == pytest.approx(0.31)
+
+    b_sweep = train_supervised_model(
+        task="classification",
+        model_id="xgboost_clf",
+        mode="tuned_preset",
+        custom_params={"n_estimators": 20, "max_depth": 4, "threshold": 0.31},
+        tune_threshold=True,
+        splits=(tr, va, te),
+        source="project",
+        variant_override="sweep_thr",
+        store=store,
+    )
+    ts = b_sweep.read_csv("threshold_sweep.csv")
+    assert ts is not None and b_sweep.card.threshold in set(ts["threshold"].round(2))
+
+
+def test_mlp_search_space_editor_tuple_parsing():
+    from app.components.param_editor import format_search_space_values, parse_search_space_values
+
+    spec = get_spec("classification", "mlp_clf")
+    default_list = spec.search_space["classifier__hidden_layer_sizes"]
+    formatted = format_search_space_values(default_list)
+    parsed = parse_search_space_values(formatted, default_list)
+    assert parsed == default_list
+    assert all(isinstance(v, tuple) for v in parsed)
+
+
+def test_pick_baseline_and_optimized_covers_all_naming_styles():
+    from src.evaluation.metrics import pick_baseline_and_optimized
+
+    assert pick_baseline_and_optimized(["baseline", "variant_selected"]) == ("baseline", "variant_selected")
+    assert pick_baseline_and_optimized(["rf_baseline", "rf_tuned", "rf_tuned_pca90"]) == ("rf_baseline", "rf_tuned")
+    assert pick_baseline_and_optimized(["baseline", "tuned", "tuned_pca90", "tuned_lda"]) == ("baseline", "tuned")
+    assert pick_baseline_and_optimized(["baseline_nopca", "baseline_pca90"]) == ("baseline_nopca", "baseline_pca90")
+    assert pick_baseline_and_optimized(["baseline_nopca", "baseline_pca90", "tuned_nopca", "tuned_pca90"]) == (
+        "baseline_nopca",
+        "tuned_pca90",
+    )
+
+
+def test_export_bundle_zip_fails_cleanly_when_pipeline_missing(tmp_path: Path):
+    store = ArtifactStore(root_dir=tmp_path / "artifacts")
+    df = _synthetic_bookings(160)
+    tr, va, te, _ = prepare_user_splits(df, task="regression", apply_cleaning=False)
+
+    b = train_supervised_model(
+        task="regression",
+        model_id="linear_regression",
+        mode="baseline",
+        splits=(tr, va, te),
+        source="project",
+        store=store,
+    )
+    assert b.has_pipeline is True
+    b.pipeline_path.unlink()
+    assert b.has_pipeline is False
+    with pytest.raises(FileNotFoundError):
+        store.export_bundle_zip(b.card.bundle_id)
+

@@ -143,6 +143,30 @@ TASK_METRICS: dict[str, list[str]] = {
     "clustering": ["silhouette", "davies_bouldin", "calinski_harabasz"],
 }
 
+BASELINE_VARIANT_PRIORITY: tuple[str, ...] = ("baseline", "baseline_nopca", "rf_baseline")
+OPTIMIZED_VARIANT_PRIORITY: tuple[str, ...] = (
+    "tuned",
+    "variant_selected",
+    "rf_tuned",
+    "tuned_pca90",
+    "tuned_nopca",
+    "baseline_pca90",
+    "calibrated",
+)
+
+
+def pick_baseline_and_optimized(variants: dict[str, Any] | set[str] | list[str]) -> tuple[str | None, str | None]:
+    """Return (baseline_variant, optimized_variant) recognizing all repo naming conventions."""
+    keys = list(variants.keys()) if isinstance(variants, dict) else list(variants)
+    key_set = set(keys)
+    base = next((k for k in BASELINE_VARIANT_PRIORITY if k in key_set), None)
+    if base is None:
+        base = next((k for k in keys if k.startswith("baseline") and k != "baseline_pca90"), None)
+    opt = next((k for k in OPTIMIZED_VARIANT_PRIORITY if k in key_set and k != base), None)
+    if opt is None:
+        opt = next((k for k in keys if (k.startswith("tuned") or k.endswith("_tuned")) and k != base), None)
+    return base, opt
+
 
 def format_metric(metric_name: str, value: Any, with_arrow: bool = False) -> str:
     if value is None or (isinstance(value, float) and np.isnan(value)):

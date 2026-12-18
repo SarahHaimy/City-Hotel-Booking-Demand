@@ -41,6 +41,10 @@ class ArtifactBundle:
     def card_path(self) -> Path:
         return self.bundle_dir / "model_card.json"
 
+    @property
+    def has_pipeline(self) -> bool:
+        return self.pipeline_path.exists()
+
     def load_pipeline(self) -> Any:
         if self._pipeline_cache is None:
             if not self.pipeline_path.exists():
@@ -114,7 +118,7 @@ class ArtifactStore:
         extras_dir = bdir / "extras"
         extras_dir.mkdir(parents=True, exist_ok=True)
 
-        joblib.dump(pipeline, bdir / "pipeline.joblib")
+        joblib.dump(pipeline, bdir / "pipeline.joblib", compress=3)
 
         if predictions_val is not None:
             predictions_val.to_csv(bdir / "predictions_val.csv", index=False)
@@ -249,6 +253,8 @@ class ArtifactStore:
 
     def export_bundle_zip(self, bundle_id: str) -> bytes:
         b = self.get_bundle(bundle_id)
+        if not b.has_pipeline:
+            raise FileNotFoundError(f"Cannot export '{bundle_id}': pipeline.joblib is missing at {b.pipeline_path}")
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for file_path in sorted(b.bundle_dir.rglob("*")):

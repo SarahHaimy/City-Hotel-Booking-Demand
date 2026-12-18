@@ -134,9 +134,21 @@ Train a supervised regression or classification model and save its `ArtifactBund
 | `linear_regression` | `--variants` | flag | `False` | Run sequential 5-stage ablation tests on train/val and fit the winning config (saves variant tables in `extras/`) |
 | `linear_regression` | `--with-optional` | flag | `False` | Include optional Test 6 (`night_features`); requires `--variants` |
 | `linear_regression` | `--tol` | `float` | `0.005` | Relative RMSE improvement tolerance for winner selection; requires `--variants` |
+| `elastic_net` | `--alpha` | `float` | preset | Override ElasticNet regularization strength `alpha` (`> 0`) |
+| `elastic_net` | `--l1-ratio` | `float` | preset | Override ElasticNet L1/L2 mixing ratio in `(0, 1]` |
+| `elastic_net` | `--agent-min-freq` | `int` | preset (`10`) | Override `Agent` one-hot `min_frequency` (`>= 1`) |
 | `gaussian_nb` | `--calibrate` | flag | `False` | Wrap `GaussianNB` in 5-fold Sigmoid `CalibratedClassifierCV` |
 | `gaussian_nb` | `--var-smoothing` | `float` | preset | Override `var_smoothing` (e.g. `1e-5`) |
 | `gaussian_nb` | `--threshold` | `float` | preset | Override classification decision threshold (`0.0`–`1.0`) |
+| `decision_tree` | `--criterion` | `gini`, `entropy`, `log_loss` | preset | Impurity split criterion for `DecisionTreeClassifier` |
+| `decision_tree` | `--max-depth` | `int` | preset | Maximum tree depth (`0` = unlimited) |
+| `decision_tree` | `--min-samples-leaf` | `int` | preset | Minimum number of samples required in each leaf |
+| `decision_tree` | `--ccp-alpha` | `float` | preset | Minimal cost-complexity pruning alpha (`>= 0.0`) |
+| `decision_tree` | `--class-weight` | `none`, `balanced` | preset | Class weighting mode (`none` or `balanced`) |
+| `decision_tree` | `--calibrate` | flag | `False` | Wrap `DecisionTreeClassifier` in 5-fold Sigmoid `CalibratedClassifierCV` |
+| `decision_tree` | `--threshold` | `float` | preset | Override classification decision threshold (`0.0`–`1.0`) |
+| `xgboost_clf` | `--calibrate` | flag | `False` | Wrap `XGBClassifier` in 5-fold Sigmoid `CalibratedClassifierCV` |
+| `xgboost_clf` | `--threshold` | `float` | preset | Override classification decision threshold (`0.0`–`1.0`) |
 
 ```bash
 # Auto-timestamped baseline run (never overwrites previous runs)
@@ -163,9 +175,9 @@ Run cross-validated hyperparameter optimization strictly on the training split (
 |---|---|---|---|
 | `--task` *(required)* | `regression`, `classification` | — | Target task |
 | `--model` *(required)* | Registered `model_id` or alias | — | Model architecture to optimize |
-| `--method` | `random`, `grid` | `random` | `RandomizedSearchCV` vs exhaustive `GridSearchCV` |
+| `--method` | `random`, `grid`, `optuna` | `random` | `RandomizedSearchCV`, exhaustive `GridSearchCV`, or Bayesian `optuna` search |
 | `--cv` | `int` | `5` | Number of cross-validation folds |
-| `--n-iter` | `int` | `10` | Max candidate trials (for `--method random`) |
+| `--n-iter` | `int` | `10` | Max candidate trials (for `--method random` / `optuna`) |
 | `--feature-space` | `original`, `pca`, `lda` | `original` | Feature representation |
 | `--run-name` | string | timestamp | Explicit run name; reusing a name cleanly replaces that run |
 
@@ -202,13 +214,15 @@ Fit or optimize an unsupervised clustering algorithm on cleaned City Hotel booki
 
 | Flag | Values | Default | Description |
 |---|---|---|---|
-| `--algorithm` | `kmeans`, `gmm`, `agglomerative`, `dbscan` (or alias) | `kmeans` | Registered clustering algorithm |
+| `--algorithm` | `kmeans`, `agglomerative` (or `hierarchical` alias) | `kmeans` | Registered clustering algorithm |
 | `--mode` | `baseline`, `tune` | `baseline` | Fit single configuration or optimize Silhouette score |
-| `--k` | `int` | `None` | Override `n_clusters` / `n_components` |
+| `--k` | `int` | `None` | Override `n_clusters` |
 | `--pca` | `none` or float (e.g. `0.90`) | `0.90` | PCA variance retention ratio, or `none` for original space |
 | `--run-name` | string | timestamp | Explicit run name; reusing a name cleanly replaces that run |
 | `--init` | `k-means++`, `random` | `k-means++` | `[kmeans]` Centroid initialization strategy |
 | `--n-init` | `int` | `10` | `[kmeans]` Number of centroid initializations |
+| `--linkage` | `ward`, `complete`, `average`, `single` | `ward` | `[agglomerative]` Hierarchical linkage criterion |
+| `--metric` | `euclidean`, `manhattan`, `cosine` | `euclidean` | `[agglomerative]` Pairwise distance metric (`ward` requires `euclidean`) |
 
 ```bash
 python main.py cluster --algorithm kmeans --pca 0.90 --run-name km_pca90
@@ -250,15 +264,18 @@ python main.py predict --task all --input data/samples/sample_bookings_unlabeled
 | Task | Alias | Resolves To |
 |---|---|---|
 | `regression` | `ols` | `linear_regression` |
+| `regression` | `elasticnet`, `elastic-net`, `enet` | `elastic_net` |
 | `regression` | `rf`, `random_forest` | `random_forest_reg` |
-| `regression` | `xgboost`, `gradient_boosting` | `hist_gb_reg` |
+| `regression` | `xgboost`, `xgb` | `xgboost_reg` |
+| `regression` | `gradient_boosting` | `hist_gb_reg` |
 | `regression` | `decision_tree` | `decision_tree_reg` |
 | `regression` | `knn` | `knn_reg` |
 | `regression` | `mlp` | `mlp_reg` |
 | `classification` | `naive_bayes` | `gaussian_nb` |
+| `classification` | `decision_tree_clf`, `dt` | `decision_tree` |
 | `classification` | `rf`, `random_forest` | `random_forest_clf` |
-| `classification` | `xgboost`, `gradient_boosting` | `hist_gb_clf` |
-| `classification` | `decision_tree` | `decision_tree_clf` |
+| `classification` | `xgboost`, `xgb` | `xgboost_clf` |
+| `classification` | `gradient_boosting` | `hist_gb_clf` |
 | `classification` | `knn` | `knn_clf` |
 | `classification` | `svm` | `rbf_svm` |
 | `classification` | `mlp` | `mlp_clf` |

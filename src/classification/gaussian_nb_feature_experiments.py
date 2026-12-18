@@ -1,4 +1,11 @@
 
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import pandas as pd
 import numpy as np
 
@@ -16,8 +23,8 @@ from src.classification.bayes_preprocessing import (
 )
 
 # 1. Load our existing datasets
-train = pd.read_csv("data/bayes/train.csv")
-val = pd.read_csv("data/bayes/val.csv")
+train = pd.read_csv(ROOT / "data" / "bayes" / "train.csv")
+val = pd.read_csv(ROOT / "data" / "bayes" / "val.csv")
 
 # 2. Remove MarketSegment from our features
 selected_features = [

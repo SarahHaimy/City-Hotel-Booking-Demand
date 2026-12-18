@@ -282,7 +282,7 @@ LEAKAGE_AUDIT_MATRIX: list[dict[str, str]] = [
         "regression": "used",
         "classification": "excluded_proxy",
         "clustering": "excluded_proxy",
-        "rationale": "Rate-plan attribute known at booking for ADR pricing, but in PMS exports 'Non Refund' exhibits >99% cancellation rate due to post-hoc fee/group coding — excluded as indirect outcome proxy in classification and clustering.",
+        "rationale": "Used in OLS, ElasticNet, and XGBoost ADR regressors as a booking-time rate-plan attribute; explicitly withheld in Random Forest regression (random_forest_reg) as a conservative payment-proxy guard; excluded across all classification and clustering models because 'Non Refund' exhibits >99% cancellation rate in PMS exports.",
     },
     {
         "column": "Company",
@@ -420,9 +420,9 @@ LEAKAGE_AUDIT_MATRIX: list[dict[str, str]] = [
     {
         "column": "Agent",
         "regression": "used",
-        "classification": "excluded_design",
+        "classification": "used",
         "clustering": "excluded_design",
-        "rationale": "Booking agency ID recorded at creation; grouped with min_frequency thresholding in regression.",
+        "rationale": "Booking agency ID recorded at creation; grouped with min_frequency thresholding in regression and adopted by xgboost_clf via Stage 1 ablation (+4.5% Val F1), while GNB, Decision Tree, and MLP use the 13 core booking features without Agent.",
     },
     {
         "column": "CustomerType",

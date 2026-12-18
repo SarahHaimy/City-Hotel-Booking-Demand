@@ -1,6 +1,7 @@
 """Train Studio page — guided wizard to train or tune any registered model on uploaded user data or H2 splits (emoji-free)."""
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
 from app.cache import get_cached_runner
@@ -8,6 +9,9 @@ from app.components.job_monitor import render_live_job_monitor
 from app.components.param_editor import render_param_editor, render_search_space_editor
 from app.components.style import family_pill_html, glass_container, page_header, pill_html, run_page_safely, section_header
 from app.components.uploader import render_data_uploader
+from src.config import cleaning_flags
+from src.data.data_cleaning import clean_data
+from src.data.validation import normalize_columns
 from src.registry.registry import get_spec, list_specs
 from src.training.service import (
     prepare_user_splits,
@@ -212,6 +216,38 @@ def _render() -> None:
                     ),
                 )
             else:
+                clu_df = None
+                if data_source.startswith("Upload") and user_df is not None:
+                    if apply_clean:
+                        cleaned_user_df, _, _ = normalize_columns(user_df)
+                        added_cancel = "IsCanceled" not in cleaned_user_df.columns
+                        if added_cancel:
+                            cleaned_user_df["IsCanceled"] = 0
+                        if "Children" not in cleaned_user_df.columns:
+                            cleaned_user_df["Children"] = 0
+                        if "Babies" not in cleaned_user_df.columns:
+                            cleaned_user_df["Babies"] = 0
+                        added_agent = "Agent" not in cleaned_user_df.columns
+                        if added_agent:
+                            cleaned_user_df["Agent"] = pd.NA
+                        added_company = "Company" not in cleaned_user_df.columns
+                        if added_company:
+                            cleaned_user_df["Company"] = pd.NA
+                        cleaned_user_df, _ = clean_data(cleaned_user_df, **cleaning_flags("clustering"))
+                        drop_dummies = [
+                            c
+                            for c, added in (
+                                ("IsCanceled", added_cancel),
+                                ("Agent", added_agent),
+                                ("Company", added_company),
+                            )
+                            if added and c in cleaned_user_df.columns
+                        ]
+                        if drop_dummies:
+                            cleaned_user_df = cleaned_user_df.drop(columns=drop_dummies)
+                        clu_df = cleaned_user_df
+                    else:
+                        clu_df = user_df
                 job = runner.submit(
                     title=run_name,
                     kind="cluster",
@@ -223,7 +259,7 @@ def _render() -> None:
                         search_space=edited_space,
                         feature_space=feature_space if feature_space in ("pca", "original") else "pca",
                         pca_components=pca_var,
-                        df=user_df if data_source.startswith("Upload") else None,
+                        df=clu_df,
                         dataset_name=ds_label,
                         source=save_target,
                         run_name=run_name,

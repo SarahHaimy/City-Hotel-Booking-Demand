@@ -228,7 +228,7 @@ def engineer_features(X: pd.DataFrame) -> pd.DataFrame:
     share = weekend / total.where(total != 0)
     share = share.where(total != 0, 0.0)
 
-    angle = 2 * np.pi * arrival.dt.dayofyear / DAYS_PER_YEAR
+    angle = 2 * np.pi * arrival.dt.day_of_year / DAYS_PER_YEAR
 
     prior_cancel = pd.to_numeric(X["PreviousCancellations"], errors="coerce").fillna(0)
     repeated = pd.to_numeric(X["IsRepeatedGuest"], errors="coerce").fillna(0)

@@ -1,6 +1,13 @@
 """Offline Decision Tree experiments: baseline, depth sweep, cost-complexity pruning, and rule export."""
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import numpy as np
 import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
@@ -43,8 +50,8 @@ def _evaluate(name: str, y_true: pd.Series, y_proba: np.ndarray, threshold: floa
 
 
 def main() -> None:
-    train = pd.read_csv("data/bayes/train.csv")
-    val = pd.read_csv("data/bayes/val.csv")
+    train = pd.read_csv(ROOT / "data" / "bayes" / "train.csv")
+    val = pd.read_csv(ROOT / "data" / "bayes" / "val.csv")
     print(f"Training rows: {len(train):,} | Validation rows: {len(val):,}")
 
     X_train, X_val, y_train, y_val, encoder = prepare_bayes_features(train, val)
