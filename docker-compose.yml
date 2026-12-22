@@ -1,0 +1,18 @@
+services:
+  hotel-ml:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: city-hotel-ml:latest
+    container_name: city-hotel-ml
+    restart: unless-stopped
+    ports:
+      # Bind to localhost only so the host reverse proxy (Nginx) handles TLS on 80/443.
+      - "${ML_PORT:-127.0.0.1:8501}:8501"
+    volumes:
+      - ml_runs:/app/runs
+      - ml_user_artifacts:/app/artifacts/user
+
+volumes:
+  ml_runs:
+  ml_user_artifacts:
